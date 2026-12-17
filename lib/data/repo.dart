@@ -1,0 +1,155 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+SupabaseClient get db => Supabase.instance.client;
+
+class Union {
+  Union(this.id, this.name);
+  final String id;
+  final String name;
+}
+
+class Season {
+  Season(this.id, this.unionId, this.name);
+  final String id;
+  final String unionId;
+  final String name;
+}
+
+class Competition {
+  Competition(this.id, this.seasonId, this.name);
+  final String id;
+  final String seasonId;
+  final String name;
+}
+
+class Match {
+  Match.fromJson(Map<String, dynamic> j)
+      : matchday = j['matchday'] as int,
+        kickoff = j['kickoff'] == null ? null : DateTime.parse(j['kickoff'] as String).toLocal(),
+        venue = j['venue'] as String?,
+        home = (j['home'] as Map)['name'] as String,
+        away = (j['away'] as Map)['name'] as String,
+        homeScore = j['home_score'] as int?,
+        awayScore = j['away_score'] as int?,
+        status = j['status'] as String;
+  final int matchday;
+  final DateTime? kickoff;
+  final String? venue;
+  final String home;
+  final String away;
+  final int? homeScore;
+  final int? awayScore;
+  final String status;
+  bool get finished => status == 'finished';
+}
+
+class StandingRow {
+  StandingRow.fromJson(Map<String, dynamic> j)
+      : club = j['club_name'] as String,
+        played = j['played'] as int,
+        won = j['won'] as int,
+        drawn = j['drawn'] as int,
+        lost = j['lost'] as int,
+        goalsFor = j['goals_for'] as int,
+        goalsAgainst = j['goals_against'] as int,
+        goalDiff = j['goal_diff'] as int,
+        points = j['points'] as int;
+  final String club;
+  final int played, won, drawn, lost, goalsFor, goalsAgainst, goalDiff, points;
+}
+
+class Profile {
+  Profile.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        email = j['email'] as String,
+        fullName = j['full_name'] as String?,
+        position = j['position'] as String?,
+        phone = j['phone'] as String?,
+        role = j['role'] as String,
+        status = j['status'] as String,
+        unionName = (j['unions'] as Map?)?['name'] as String?,
+        createdAt = DateTime.parse(j['created_at'] as String).toLocal();
+  final String id, email, role, status;
+  final String? fullName, position, phone, unionName;
+  final DateTime createdAt;
+}
+
+const roleLabels = {
+  'super_admin': 'Super Admin',
+  'eps_admin': 'Ένωση (ΕΠΣ)',
+  'club_admin': 'Σωματείο',
+  'referee': 'Διαιτητής',
+};
+
+class Repo {
+  static Future<List<Union>> unions() async {
+    final rows = await db.from('unions').select('id,name').order('name');
+    return [for (final r in rows) Union(r['id'] as String, r['name'] as String)];
+  }
+
+  static Future<List<Season>> seasons(String unionId) async {
+    final rows = await db.from('seasons').select('id,union_id,name').eq('union_id', unionId).order('name', ascending: false);
+    return [for (final r in rows) Season(r['id'] as String, r['union_id'] as String, r['name'] as String)];
+  }
+
+  static Future<List<Competition>> competitions(String seasonId) async {
+    final rows = await db.from('competitions').select('id,season_id,name').eq('season_id', seasonId).order('sort_order');
+    return [for (final r in rows) Competition(r['id'] as String, r['season_id'] as String, r['name'] as String)];
+  }
+
+  /// Τίτλος διοργάνωσης, π.χ. «ΕΠΣ Φωκίδας · Α΄ Κατηγορία · 2026–27».
+  static Future<String> competitionTitle(String competitionId) async {
+    final r = await db.from('competitions').select('name, seasons(name, unions(name))').eq('id', competitionId).single();
+    final s = r['seasons'] as Map;
+    return '${(s['unions'] as Map)['name']} · ${r['name']} · ${s['name']}';
+  }
+
+  static Future<String?> firstCompetitionId() async {
+    final r = await db.from('competitions').select('id').order('sort_order').limit(1);
+    return r.isEmpty ? null : r.first['id'] as String;
+  }
+
+  static Future<List<Match>> matches(String competitionId) async {
+    final rows = await db
+        .from('matches')
+        .select('matchday,kickoff,venue,home_score,away_score,status,home:clubs!matches_home_club_id_fkey(name),away:clubs!matches_away_club_id_fkey(name)')
+        .eq('competition_id', competitionId)
+        .order('kickoff');
+    return [for (final r in rows) Match.fromJson(r)];
+  }
+
+  static Future<List<StandingRow>> standings(String competitionId) async {
+    final rows = await db
+        .from('standings')
+        .select()
+        .eq('competition_id', competitionId)
+        .order('points', ascending: false)
+        .order('goal_diff', ascending: false)
+        .order('goals_for', ascending: false);
+    return [for (final r in rows) StandingRow.fromJson(r)];
+  }
+
+  static Future<Profile?> myProfile() async {
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) return null;
+    final r = await db.from('profiles').select('*, unions(name)').eq('id', uid).maybeSingle();
+    return r == null ? null : Profile.fromJson(r);
+  }
+
+  static Future<List<Profile>> profiles() async {
+    final rows = await db.from('profiles').select('*, unions(name)').order('created_at', ascending: false);
+    return [for (final r in rows) Profile.fromJson(r)];
+  }
+
+  static Future<void> setStatus(String profileId, String status) =>
+      db.from('profiles').update({'status': status}).eq('id', profileId);
+
+  static Future<Map<String, int>> counts() async {
+    Future<int> c(String t) async => (await db.from(t).select('id').count(CountOption.exact)).count;
+    final r = await Future.wait([c('unions'), c('clubs'), c('matches'), c('profiles')]);
+    return {'unions': r[0], 'clubs': r[1], 'matches': r[2], 'profiles': r[3]};
+  }
+
+  static Future<void> addUnion(String name, String slug, String? region) =>
+      db.from('unions').insert({'name': name, 'slug': slug, 'region': region});
+}

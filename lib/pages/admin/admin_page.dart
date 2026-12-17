@@ -1,0 +1,290 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../data/repo.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../auth_layout.dart';
+
+class AdminPage extends StatefulWidget {
+  const AdminPage({super.key});
+  @override
+  State<AdminPage> createState() => _AdminPageState();
+}
+
+class _AdminPageState extends State<AdminPage> {
+  Profile? _me;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Repo.myProfile().then((p) => setState(() {
+          _me = p;
+          _loading = false;
+        }));
+  }
+
+  Future<void> _logout() async {
+    await Supabase.instance.client.auth.signOut();
+    if (mounted) context.go('/');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final me = _me;
+    if (me == null || me.role != 'super_admin' || me.status != 'approved') {
+      return Scaffold(
+        appBar: const SiteHeader(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(me?.status == 'pending' ? 'Η αίτησή σου περιμένει έγκριση' : 'Ο πίνακας ελέγχου έρχεται σύντομα',
+                    style: display(26, weight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                Text(
+                  me?.status == 'pending'
+                      ? 'Θα λάβεις email μόλις εγκριθεί ο λογαριασμός σου.'
+                      : 'Ο πίνακας για ${roleLabels[me?.role] ?? 'τον ρόλο σου'} είναι στην επόμενη έκδοση.',
+                  style: const TextStyle(fontSize: 15, color: AppColors.muted),
+                ),
+                const SizedBox(height: 24),
+                OutlinedButton(onPressed: _logout, child: const Text('Αποσύνδεση')),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        backgroundColor: AppColors.ground,
+        appBar: AppBar(
+          backgroundColor: AppColors.brand,
+          foregroundColor: Colors.white,
+          toolbarHeight: 72,
+          title: Row(children: [
+            InkWell(onTap: () => context.go('/'), child: const Logo()),
+            const SizedBox(width: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(6)),
+              child: const Text('SUPER ADMIN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.brand, letterSpacing: 0.5)),
+            ),
+          ]),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton.icon(
+                onPressed: _logout,
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                icon: const Icon(Icons.logout),
+                label: const Text('Αποσύνδεση'),
+              ),
+            ),
+          ],
+          bottom: const TabBar(
+            isScrollable: true,
+            labelColor: Colors.white,
+            unselectedLabelColor: Color(0xB3FFFFFF),
+            indicatorColor: AppColors.accent,
+            tabs: [Tab(text: 'Επισκόπηση'), Tab(text: 'Αιτήσεις'), Tab(text: 'Χρήστες'), Tab(text: 'Ενώσεις')],
+          ),
+        ),
+        body: TabBarView(children: [
+          _Overview(name: me.fullName ?? me.email),
+          const _Users(pendingOnly: true),
+          const _Users(pendingOnly: false),
+          const _Unions(),
+        ]),
+      ),
+    );
+  }
+}
+
+Widget _page(List<Widget> children) => SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1100),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        ),
+      ),
+    );
+
+class _Overview extends StatelessWidget {
+  const _Overview({required this.name});
+  final String name;
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: Repo.counts(),
+        builder: (context, snap) {
+          final c = snap.data;
+          Widget stat(String label, String key, IconData icon) => SizedBox(
+                width: 250,
+                child: AppCard(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(children: [
+                    Icon(icon, color: AppColors.brand, size: 28),
+                    const SizedBox(width: 16),
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(c == null ? '…' : '${c[key]}', style: display(30)),
+                      Text(label, style: const TextStyle(color: AppColors.muted)),
+                    ]),
+                  ]),
+                ),
+              );
+          return _page([
+            Text('Καλώς ήρθες, $name', style: display(30, weight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            const Text('Εικόνα όλης της πλατφόρμας Amatero.', style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 24),
+            Wrap(spacing: 16, runSpacing: 16, children: [
+              stat('Ενώσεις', 'unions', Icons.account_balance_outlined),
+              stat('Σωματεία', 'clubs', Icons.shield_outlined),
+              stat('Αγώνες', 'matches', Icons.sports_soccer),
+              stat('Χρήστες', 'profiles', Icons.people_outline),
+            ]),
+          ]);
+        },
+      );
+}
+
+class _Users extends StatefulWidget {
+  const _Users({required this.pendingOnly});
+  final bool pendingOnly;
+  @override
+  State<_Users> createState() => _UsersState();
+}
+
+class _UsersState extends State<_Users> {
+  late Future<List<Profile>> _future = Repo.profiles();
+
+  Future<void> _set(Profile p, String status) async {
+    await Repo.setStatus(p.id, status);
+    setState(() => _future = Repo.profiles());
+    if (mounted) showMessage(context, status == 'approved' ? 'Εγκρίθηκε: ${p.email}' : 'Απορρίφθηκε: ${p.email}');
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: _future,
+        builder: (context, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final list = widget.pendingOnly ? snap.data!.where((p) => p.status == 'pending').toList() : snap.data!;
+          const statusLabels = {'pending': 'Σε αναμονή', 'approved': 'Εγκεκριμένος', 'rejected': 'Απορρίφθηκε'};
+          return _page([
+            Text(widget.pendingOnly ? 'Αιτήσεις εγγραφής' : 'Όλοι οι χρήστες', style: display(26, weight: FontWeight.w700)),
+            const SizedBox(height: 16),
+            if (list.isEmpty)
+              Text(widget.pendingOnly ? 'Δεν υπάρχουν αιτήσεις σε αναμονή.' : 'Δεν υπάρχουν χρήστες.', style: const TextStyle(color: AppColors.muted)),
+            for (final p in list)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.fullName?.isNotEmpty == true ? p.fullName! : p.email, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text('${p.email}${p.phone?.isNotEmpty == true ? ' · ${p.phone}' : ''}', style: const TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${roleLabels[p.role]}${p.unionName != null ? ' · ${p.unionName}' : ''}${p.position?.isNotEmpty == true ? ' · ${p.position}' : ''} · ${statusLabels[p.status]}',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ]),
+                    if (p.role != 'super_admin')
+                      Wrap(spacing: 8, children: [
+                        if (p.status != 'approved')
+                          FilledButton(
+                            style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
+                            onPressed: () => _set(p, 'approved'),
+                            child: const Text('Έγκριση'),
+                          ),
+                        if (p.status != 'rejected')
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(120, 44)),
+                            onPressed: () => _set(p, 'rejected'),
+                            child: const Text('Απόρριψη'),
+                          ),
+                      ]),
+                  ]),
+                ),
+              ),
+          ]);
+        },
+      );
+}
+
+class _Unions extends StatefulWidget {
+  const _Unions();
+  @override
+  State<_Unions> createState() => _UnionsState();
+}
+
+class _UnionsState extends State<_Unions> {
+  late Future<List<Union>> _future = Repo.unions();
+
+  Future<void> _add() async {
+    final name = TextEditingController();
+    final slug = TextEditingController();
+    final region = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Νέα Ένωση'),
+        content: SizedBox(
+          width: 400,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, decoration: const InputDecoration(labelText: 'Όνομα, π.χ. ΕΠΣ Φθιώτιδας')),
+            const SizedBox(height: 12),
+            TextField(controller: slug, decoration: const InputDecoration(labelText: 'Σύντομο όνομα για URL, π.χ. fthiotida')),
+            const SizedBox(height: 12),
+            TextField(controller: region, decoration: const InputDecoration(labelText: 'Περιοχή')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ακύρωση')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Αποθήκευση')),
+        ],
+      ),
+    );
+    if (ok != true || name.text.trim().isEmpty || slug.text.trim().isEmpty) return;
+    try {
+      await Repo.addUnion(name.text.trim(), slug.text.trim().toLowerCase(), region.text.trim().isEmpty ? null : region.text.trim());
+      setState(() => _future = Repo.unions());
+    } catch (_) {
+      if (mounted) showMessage(context, 'Δεν αποθηκεύτηκε. Ίσως υπάρχει ήδη Ένωση με αυτό το όνομα.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: _future,
+        builder: (context, snap) => _page([
+          Row(children: [
+            Expanded(child: Text('Ενώσεις', style: display(26, weight: FontWeight.w700))),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(160, 44)),
+              onPressed: _add,
+              icon: const Icon(Icons.add),
+              label: const Text('Νέα Ένωση'),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          if (!snap.hasData) const Center(child: CircularProgressIndicator()),
+          for (final u in snap.data ?? <Union>[])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(padding: const EdgeInsets.all(16), child: Text(u.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+            ),
+        ]),
+      );
+}
