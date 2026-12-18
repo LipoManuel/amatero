@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repo.dart';
 import '../../theme.dart';
+import '../../util/navigate.dart';
 import '../../widgets/common.dart';
 import '../auth_layout.dart';
 import 'competitions_tab.dart';
@@ -1060,9 +1060,7 @@ class _ClubRedirect extends StatefulWidget {
 }
 
 class _ClubRedirectState extends State<_ClubRedirect> {
-  static final _url = Uri.base.resolve('/club/');
-
-  void _open() => launchUrl(_url, webOnlyWindowName: '_self');
+  void _open() => goToPage('/club/');
 
   @override
   void initState() {
