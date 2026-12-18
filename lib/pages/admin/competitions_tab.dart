@@ -196,6 +196,40 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     if (ok != true || name.text.trim().isEmpty) return;
     String? newId;
     final prevComps = [..._comps];
+    var clubsFor = {for (final c in prevComps) c.name: c.clubIds};
+    if (copy && prevComps.any((c) => c.kind == 'league' && !TableZones.fromSettings(c.settings).isEmpty)) {
+      final (planned, lines, pending) = await _plannedMoves(prevComps);
+      if (!mounted) return;
+      if (lines.isNotEmpty) {
+        final apply = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('Άνοδοι και υποβιβασμοί ${prev!.name}'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (pending > 0) ...[
+                    Text('Προσοχή: $pending αγώνες της ${prev.name} δεν έχουν αποτέλεσμα. Οι θέσεις βγαίνουν από τη σημερινή βαθμολογία.',
+                        style: TextStyle(color: Colors.red.shade700)),
+                    const SizedBox(height: 10),
+                  ],
+                  const Text('Στη νέα σεζόν οι ομάδες θα μπουν έτσι:'),
+                  const SizedBox(height: 8),
+                  for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $l')),
+                ]),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Χωρίς μετακινήσεις')),
+              FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Εφαρμογή')),
+            ],
+          ),
+        );
+        if (apply == null) return;
+        if (apply) clubsFor = planned;
+      }
+    }
     try {
       newId = await Repo.createSeason(widget.unionId, name.text.trim(), isCurrent: current);
       if (copy && prev != null) {
@@ -204,7 +238,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
           final id = await Repo.createCompetition(newId,
               name: c.name, kind: c.kind, category: c.category, ageGroup: c.ageGroup, sortOrder: c.sortOrder);
           if (c.settings.isNotEmpty) await Repo.updateCompetition(id, {'settings': c.settings});
-          await Repo.setCompetitionClubs(id, c.clubIds);
+          await Repo.setCompetitionClubs(id, clubsFor[c.name] ?? c.clubIds);
         }
       }
       if (mounted) showMessage(context, 'Δημιουργήθηκε η σεζόν ${name.text.trim()}');
@@ -451,9 +485,11 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
 
   // ---------------- Βαθμολογία ----------------
 
-  List<_Row> _table(CompetitionInfo c) {
-    final rows = {for (final id in c.clubIds) id: _Row(id, _clubName(id))};
-    for (final m in _matches.where((m) => m.stage == 'league' && m.finished)) {
+  List<_Row> _table(CompetitionInfo c) => _computeTable(c.clubIds, _matches, _clubName);
+
+  static List<_Row> _computeTable(Set<String> clubIds, List<AdminMatch> matches, String Function(String) clubName) {
+    final rows = {for (final id in clubIds) id: _Row(id, clubName(id))};
+    for (final m in matches.where((m) => m.stage == 'league' && m.finished)) {
       rows.putIfAbsent(m.homeId, () => _Row(m.homeId, m.home)).add(m.homeScore!, m.awayScore!);
       rows.putIfAbsent(m.awayId, () => _Row(m.awayId, m.away)).add(m.awayScore!, m.homeScore!);
     }
@@ -464,6 +500,135 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
         }
         return x.name.compareTo(y.name);
       });
+  }
+
+  // ---------------- Άνοδος / υποβιβασμός ----------------
+
+  static const _external = 'Γ΄ Εθνική';
+
+  Future<void> _zonesSettings(CompetitionInfo c) async {
+    final z = TableZones.fromSettings(c.settings);
+    final others = _ofKind(c.kind).where((o) => o.id != c.id).map((o) => o.name).toSet().toList()..sort();
+    final upTargets = {...others, _external}.toList();
+    var promote = z.promote, relegate = z.relegate;
+    String? promoteTo = upTargets.contains(z.promoteTo) ? z.promoteTo : null;
+    String? relegateTo = others.contains(z.relegateTo) ? z.relegateTo : null;
+    final barrage = TextEditingController(text: z.barrage.join(', '));
+    final note = TextEditingController(text: z.barrageNote ?? '');
+    final n = c.clubIds.length;
+    Widget counter(String label, int value, ValueChanged<int> onChanged) => SizedBox(
+          width: 150,
+          child: DropdownButtonFormField<int>(
+            initialValue: value,
+            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+            items: [for (var i = 0; i <= 4; i++) DropdownMenuItem(value: i, child: Text(i == 0 ? 'Κανένας' : '$i'))],
+            onChanged: (v) => onChanged(v ?? 0),
+          ),
+        );
+    Widget target(String label, String? value, List<String> options, ValueChanged<String?> onChanged) => Expanded(
+          child: DropdownButtonFormField<String?>(
+            initialValue: value,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('—')),
+              for (final o in options) DropdownMenuItem<String?>(value: o, child: Text(o)),
+            ],
+            onChanged: onChanged,
+          ),
+        );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text('Άνοδος / Υποβιβασμός: ${c.name}'),
+          content: SizedBox(
+            width: 520,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Όπως ορίζει ο κανονισμός της Ένωσης. Φαίνεται με χρώματα στη βαθμολογία και εφαρμόζεται όταν φτιάχνεις την επόμενη σεζόν.',
+                  style: TextStyle(color: AppColors.muted)),
+              const SizedBox(height: 16),
+              Row(children: [
+                counter('Ανεβαίνουν', promote, (v) => setLocal(() => promote = v)),
+                const SizedBox(width: 10),
+                target('Πού ανεβαίνουν', promoteTo, upTargets, (v) => setLocal(() => promoteTo = v)),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                counter('Πέφτουν', relegate, (v) => setLocal(() => relegate = v)),
+                const SizedBox(width: 10),
+                target('Πού πέφτουν', relegateTo, others, (v) => setLocal(() => relegateTo = v)),
+              ]),
+              const SizedBox(height: 12),
+              TextField(
+                controller: barrage,
+                decoration: const InputDecoration(labelText: 'Θέσεις μπαράζ (προαιρετικό), π.χ. 3', border: OutlineInputBorder(), isDense: true),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: note,
+                decoration: const InputDecoration(
+                    labelText: 'Περιγραφή μπαράζ, π.χ. Μπαράζ ανόδου με τον 10ο της Α΄', border: OutlineInputBorder(), isDense: true),
+              ),
+              if (promote + relegate > n && n > 0) ...[
+                const SizedBox(height: 8),
+                Text('Η κατηγορία έχει μόνο $n ομάδες.', style: TextStyle(color: Colors.red.shade700)),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Αποθήκευση')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final positions = [
+      for (final p in barrage.text.split(RegExp(r'[^0-9]+')))
+        if (int.tryParse(p) case final v? when v > 0) v,
+    ];
+    final settings = {
+      ...c.settings,
+      'promote_count': promote,
+      'promote_to': promote > 0 ? promoteTo : null,
+      'relegate_count': relegate,
+      'relegate_to': relegate > 0 ? relegateTo : null,
+      'barrage_positions': positions,
+      'barrage_note': note.text.trim().isEmpty ? null : note.text.trim(),
+    }..removeWhere((_, v) => v == null);
+    await _run(() => Repo.updateCompetition(c.id, {'settings': settings}), 'Αποθηκεύτηκαν άνοδος και υποβιβασμός', comp: c.id);
+  }
+
+  /// Μετακινήσεις ομάδων για τη νέα σεζόν, από τις τελικές βαθμολογίες της προηγούμενης.
+  /// Επιστρέφει: όνομα κατηγορίας -> ομάδες της νέας σεζόν, και τις γραμμές για επιβεβαίωση.
+  Future<(Map<String, Set<String>>, List<String>, int)> _plannedMoves(List<CompetitionInfo> comps) async {
+    final byName = {for (final c in comps) c.name: {...c.clubIds}};
+    final lines = <String>[];
+    var pending = 0;
+    final moves = <(String, String, String?)>[]; // (club, από, προς ή null = φεύγει)
+    for (final c in comps.where((c) => c.kind == 'league')) {
+      final z = TableZones.fromSettings(c.settings);
+      if (z.isEmpty) continue;
+      final ms = await Repo.adminMatches(c.id);
+      pending += ms.where((m) => m.stage == 'league' && !m.finished).length;
+      final table = _computeTable(c.clubIds, ms, _clubName);
+      final n = table.length;
+      for (var i = 0; i < n; i++) {
+        final zone = z.zoneAt(i, n);
+        if (zone == 'up' && z.promoteTo != null) moves.add((table[i].id, c.name, byName.containsKey(z.promoteTo) ? z.promoteTo : null));
+        if (zone == 'down' && z.relegateTo != null && byName.containsKey(z.relegateTo)) moves.add((table[i].id, c.name, z.relegateTo));
+      }
+      for (final (club, _, to) in moves.where((m) => m.$2 == c.name)) {
+        final pos = table.indexWhere((r) => r.id == club) + 1;
+        lines.add('${_clubName(club)} ($posος ${c.name}) → ${to ?? (z.promoteTo ?? 'εκτός Ένωσης')}');
+      }
+    }
+    for (final (club, from, to) in moves) {
+      byName[from]!.remove(club);
+      if (to != null) byName[to]!.add(club);
+    }
+    return (byName, lines, pending);
   }
 
   // ---------------- Final Four (κύπελλο) ----------------
@@ -825,6 +990,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     final table = _table(c);
     final ffMode = (c.settings['final_four'] as String?) ?? 'top4';
     final extraId = c.settings['extra_club_id'] as String?;
+    final zones = TableZones.fromSettings(c.settings);
     return [
       AppCard(
         padding: const EdgeInsets.all(16),
@@ -844,8 +1010,15 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                 ].join(' · '),
                 style: const TextStyle(color: AppColors.muted),
               ),
+              if (c.kind == 'league' && !zones.isEmpty) ...[
+                const SizedBox(height: 4),
+                Text(zones.summary(), style: const TextStyle(fontSize: 13)),
+              ],
             ]),
             Wrap(spacing: 8, runSpacing: 8, children: [
+              if (c.kind == 'league')
+                OutlinedButton.icon(
+                    style: _compact, onPressed: () => _zonesSettings(c), icon: const Icon(Icons.swap_vert), label: const Text('Άνοδος / Υποβιβασμός')),
               OutlinedButton.icon(style: _compact, onPressed: () => _editClubs(c), icon: const Icon(Icons.groups_outlined), label: Text(c.kind == 'youth' ? 'Ακαδημίες' : 'Ομάδες')),
               FilledButton.icon(style: _compact, onPressed: () => _draw(c), icon: const Icon(Icons.shuffle), label: const Text('Κλήρωση')),
               IconButton(
@@ -902,7 +1075,20 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       if (table.isEmpty)
         const Text('Βάλε ομάδες για να εμφανιστεί η βαθμολογία.', style: TextStyle(color: AppColors.muted))
       else
-        AppCard(padding: EdgeInsets.zero, child: _StandingsTable(rows: table, highlight: c.isCup ? (ffMode == 'top4' ? 4 : 3) : 0)),
+        AppCard(
+            padding: EdgeInsets.zero,
+            child: _StandingsTable(rows: table, highlight: c.isCup ? (ffMode == 'top4' ? 4 : 3) : 0, zones: c.isCup ? null : zones)),
+      if (!c.isCup && !zones.isEmpty) ...[
+        const SizedBox(height: 10),
+        Wrap(spacing: 16, runSpacing: 6, children: [
+          for (final (z, text) in zones.legend())
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 12, height: 12, decoration: BoxDecoration(color: zoneColors[z], borderRadius: BorderRadius.circular(3))),
+              const SizedBox(width: 6),
+              Text(text, style: const TextStyle(fontSize: 13)),
+            ]),
+        ]),
+      ],
       const SizedBox(height: 24),
       Text('Πρόγραμμα', style: display(18, weight: FontWeight.w700)),
       const SizedBox(height: 10),
@@ -976,9 +1162,10 @@ class _Row {
 }
 
 class _StandingsTable extends StatelessWidget {
-  const _StandingsTable({required this.rows, this.highlight = 0});
+  const _StandingsTable({required this.rows, this.highlight = 0, this.zones});
   final List<_Row> rows;
   final int highlight;
+  final TableZones? zones;
 
   @override
   Widget build(BuildContext context) {
@@ -1001,8 +1188,13 @@ class _StandingsTable extends StatelessWidget {
       for (var i = 0; i < rows.length; i++)
         Container(
           decoration: BoxDecoration(
-            color: i < highlight ? AppColors.accent.withValues(alpha: 0.18) : null,
-            border: const Border(top: BorderSide(color: AppColors.line)),
+            color: i < highlight
+                ? AppColors.accent.withValues(alpha: 0.18)
+                : zoneColors[zones?.zoneAt(i, rows.length)]?.withValues(alpha: 0.08),
+            border: Border(
+              top: const BorderSide(color: AppColors.line),
+              left: BorderSide(color: zoneColors[zones?.zoneAt(i, rows.length)] ?? Colors.transparent, width: 4),
+            ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(children: [

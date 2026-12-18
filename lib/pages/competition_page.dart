@@ -30,6 +30,7 @@ class _CompetitionPageState extends State<CompetitionPage> {
   String _title = '';
   List<Match> _matches = [];
   List<StandingRow> _table = [];
+  TableZones? _zones;
   int? _matchday;
   bool _loading = true;
   String? _error;
@@ -58,6 +59,7 @@ class _CompetitionPageState extends State<CompetitionPage> {
         _title = await Repo.competitionTitle(_compId!);
         if (widget.view == CompetitionView.standings) {
           _table = await Repo.standings(_compId!);
+          _zones = TableZones.fromSettings(await Repo.competitionSettings(_compId!));
         } else {
           _matches = await Repo.matches(_compId!);
           final wanted = _matches.where((m) => widget.view == CompetitionView.results ? m.finished : !m.finished).map((m) => m.matchday).toSet().toList()..sort();
@@ -127,7 +129,7 @@ class _CompetitionPageState extends State<CompetitionPage> {
         const Text('Δεν υπάρχουν ακόμα διοργανώσεις.')
       else
         switch (widget.view) {
-          CompetitionView.standings => _StandingsTable(rows: _table, full: desktop),
+          CompetitionView.standings => _StandingsTable(rows: _table, full: desktop, zones: _zones),
           _ => _matchList(desktop),
         },
     ]);
@@ -248,9 +250,10 @@ class _FixtureCard extends StatelessWidget {
 }
 
 class _StandingsTable extends StatelessWidget {
-  const _StandingsTable({required this.rows, required this.full});
+  const _StandingsTable({required this.rows, required this.full, this.zones});
   final List<StandingRow> rows;
   final bool full;
+  final TableZones? zones;
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +277,13 @@ class _StandingsTable extends StatelessWidget {
           ),
           for (var i = 0; i < rows.length; i++)
             Container(
-              decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: Color(0xFFEEF2F0)))),
+              decoration: BoxDecoration(
+                color: zoneColors[zones?.zoneAt(i, rows.length)]?.withValues(alpha: 0.07),
+                border: Border(
+                  top: i == 0 ? BorderSide.none : const BorderSide(color: Color(0xFFEEF2F0)),
+                  left: BorderSide(color: zoneColors[zones?.zoneAt(i, rows.length)] ?? Colors.transparent, width: 4),
+                ),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
               child: Row(children: [
                 SizedBox(
@@ -309,8 +318,27 @@ class _StandingsTable extends StatelessWidget {
             ),
         ]),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 10),
+      if (zones != null && !zones!.isEmpty) ...[
+        ZoneLegend(zones: zones!),
+        const SizedBox(height: 8),
+      ],
       const Text('Ενημερώνεται αυτόματα με κάθε τελικό αποτέλεσμα.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
     ]);
   }
+}
+
+/// Υπόμνημα ζωνών κάτω από τη βαθμολογία.
+class ZoneLegend extends StatelessWidget {
+  const ZoneLegend({super.key, required this.zones});
+  final TableZones zones;
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 16, runSpacing: 6, children: [
+        for (final (z, text) in zones.legend())
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 12, height: 12, decoration: BoxDecoration(color: zoneColors[z], borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 6),
+            Text(text, style: const TextStyle(fontSize: 13)),
+          ]),
+      ]);
 }

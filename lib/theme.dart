@@ -51,3 +51,6 @@ ThemeData buildTheme() {
 
 TextStyle display(double size, {Color? color, FontWeight weight = FontWeight.w800}) =>
     GoogleFonts.interTight(fontSize: size, fontWeight: weight, letterSpacing: -0.02 * size, color: color ?? AppColors.ink, height: 1.1);
+
+/// Χρώματα ζωνών βαθμολογίας (άνοδος, μπαράζ, υποβιβασμός).
+const zoneColors = {'up': Color(0xFF2E9E5B), 'barrage': Color(0xFFE0A100), 'down': Color(0xFFD64545)};

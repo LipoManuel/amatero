@@ -171,6 +171,45 @@ class ClubLite {
   final String? city;
 }
 
+/// Άνοδος, υποβιβασμός και μπαράζ μιας κατηγορίας, από το `competitions.settings`.
+class TableZones {
+  TableZones.fromSettings(Map<String, dynamic> s)
+      : promote = (s['promote_count'] as num?)?.toInt() ?? 0,
+        promoteTo = s['promote_to'] as String?,
+        relegate = (s['relegate_count'] as num?)?.toInt() ?? 0,
+        relegateTo = s['relegate_to'] as String?,
+        barrage = [for (final p in (s['barrage_positions'] as List? ?? const [])) (p as num).toInt()],
+        barrageNote = s['barrage_note'] as String?;
+  final int promote, relegate;
+  final String? promoteTo, relegateTo, barrageNote;
+  final List<int> barrage;
+
+  bool get isEmpty => promote == 0 && relegate == 0 && barrage.isEmpty;
+
+  /// Ζώνη για τη θέση `i` (από 0) σε πίνακα `n` ομάδων: up, down, barrage ή null.
+  String? zoneAt(int i, int n) {
+    if (i < promote) return 'up';
+    if (relegate > 0 && i >= n - relegate) return 'down';
+    if (barrage.contains(i + 1)) return 'barrage';
+    return null;
+  }
+
+  /// Υπόμνημα: (ζώνη, κείμενο).
+  List<(String, String)> legend() => [
+        if (promote > 0) ('up', 'Άνοδος${promoteTo?.isNotEmpty == true ? ' στη $promoteTo' : ''}'),
+        if (barrage.isNotEmpty) ('barrage', barrageNote?.isNotEmpty == true ? barrageNote! : 'Μπαράζ'),
+        if (relegate > 0) ('down', 'Υποβιβασμός${relegateTo?.isNotEmpty == true ? ' στη $relegateTo' : ''}'),
+      ];
+
+  String summary() => [
+        if (promote > 0)
+          '${promote == 1 ? 'Ανεβαίνει ο 1ος' : 'Ανεβαίνουν οι $promote πρώτοι'}${promoteTo?.isNotEmpty == true ? ' (→ $promoteTo)' : ''}',
+        if (barrage.isNotEmpty) 'Μπαράζ: ${barrage.map((p) => '$pη').join(', ')} θέση',
+        if (relegate > 0)
+          '${relegate == 1 ? 'Πέφτει ο τελευταίος' : 'Πέφτουν οι $relegate τελευταίοι'}${relegateTo?.isNotEmpty == true ? ' (→ $relegateTo)' : ''}',
+      ].join(' · ');
+}
+
 /// Αγωνιστικές 1..100 είναι η κανονική φάση, 101 οι ημιτελικοί και 102 ο τελικός του Final Four.
 const semiMatchday = 101, finalMatchday = 102;
 String roundLabel(int matchday) => switch (matchday) {
@@ -219,6 +258,11 @@ class Repo {
     final r = await db.from('competitions').select('name, seasons(name, unions(name))').eq('id', competitionId).single();
     final s = r['seasons'] as Map;
     return '${(s['unions'] as Map)['name']} · ${r['name']} · ${s['name']}';
+  }
+
+  static Future<Map<String, dynamic>> competitionSettings(String competitionId) async {
+    final r = await db.from('competitions').select('settings').eq('id', competitionId).single();
+    return Map<String, dynamic>.from(r['settings'] as Map? ?? const {});
   }
 
   static Future<String?> firstCompetitionId() async {
