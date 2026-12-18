@@ -485,21 +485,25 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
 
   // ---------------- Βαθμολογία ----------------
 
-  List<_Row> _table(CompetitionInfo c) => _computeTable(c.clubIds, _matches, _clubName);
+  List<_Row> _table(CompetitionInfo c) => _computeTable(c.clubIds, _matches, _clubName, TableZones.fromSettings(c.settings).tiebreak);
 
-  static List<_Row> _computeTable(Set<String> clubIds, List<AdminMatch> matches, String Function(String) clubName) {
+  static List<_Row> _computeTable(Set<String> clubIds, List<AdminMatch> matches, String Function(String) clubName, String tiebreak) {
     final rows = {for (final id in clubIds) id: _Row(id, clubName(id))};
     for (final m in matches.where((m) => m.stage == 'league' && m.finished)) {
       rows.putIfAbsent(m.homeId, () => _Row(m.homeId, m.home)).add(m.homeScore!, m.awayScore!);
       rows.putIfAbsent(m.awayId, () => _Row(m.awayId, m.away)).add(m.awayScore!, m.homeScore!);
     }
-    return rows.values.toList()
-      ..sort((x, y) {
-        for (final d in [y.pts - x.pts, y.gd - x.gd, y.gf - x.gf]) {
-          if (d != 0) return d;
-        }
-        return x.name.compareTo(y.name);
-      });
+    final finished = matches.where((m) => m.stage == 'league' && m.finished);
+    return sortStandings(
+      rows.values.toList(),
+      key: (r) => r.id,
+      name: (r) => r.name,
+      pts: (r) => r.pts,
+      gd: (r) => r.gd,
+      gf: (r) => r.gf,
+      results: [for (final m in finished) (m.homeId, m.awayId, m.homeScore!, m.awayScore!)],
+      tiebreak: tiebreak,
+    );
   }
 
   // ---------------- Άνοδος / υποβιβασμός ----------------
@@ -515,6 +519,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     String? relegateTo = others.contains(z.relegateTo) ? z.relegateTo : null;
     final barrage = TextEditingController(text: z.barrage.join(', '));
     final note = TextEditingController(text: z.barrageNote ?? '');
+    var tiebreak = z.tiebreak;
     final n = c.clubIds.length;
     Widget counter(String label, int value, ValueChanged<int> onChanged) => SizedBox(
           width: 150,
@@ -541,7 +546,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text('Άνοδος / Υποβιβασμός: ${c.name}'),
+          title: Text('Κανόνες βαθμολογίας: ${c.name}'),
           content: SizedBox(
             width: 520,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -570,6 +575,16 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                 decoration: const InputDecoration(
                     labelText: 'Περιγραφή μπαράζ, π.χ. Μπαράζ ανόδου με τον 10ο της Α΄', border: OutlineInputBorder(), isDense: true),
               ),
+              const SizedBox(height: 16),
+              const Text('Σε ισοβαθμία μετράει πρώτα:', style: TextStyle(fontWeight: FontWeight.w700)),
+              RadioGroup<String>(
+                groupValue: tiebreak,
+                onChanged: (v) => setLocal(() => tiebreak = v ?? tiebreak),
+                child: Column(children: [
+                  for (final e in tiebreakLabels.entries)
+                    RadioListTile<String>(contentPadding: EdgeInsets.zero, dense: true, value: e.key, title: Text(e.value)),
+                ]),
+              ),
               if (promote + relegate > n && n > 0) ...[
                 const SizedBox(height: 8),
                 Text('Η κατηγορία έχει μόνο $n ομάδες.', style: TextStyle(color: Colors.red.shade700)),
@@ -596,8 +611,9 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       'relegate_to': relegate > 0 ? relegateTo : null,
       'barrage_positions': positions,
       'barrage_note': note.text.trim().isEmpty ? null : note.text.trim(),
+      'tiebreak': tiebreak,
     }..removeWhere((_, v) => v == null);
-    await _run(() => Repo.updateCompetition(c.id, {'settings': settings}), 'Αποθηκεύτηκαν άνοδος και υποβιβασμός', comp: c.id);
+    await _run(() => Repo.updateCompetition(c.id, {'settings': settings}), 'Αποθηκεύτηκαν οι κανόνες βαθμολογίας', comp: c.id);
   }
 
   /// Μετακινήσεις ομάδων για τη νέα σεζόν, από τις τελικές βαθμολογίες της προηγούμενης.
@@ -612,7 +628,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       if (z.isEmpty) continue;
       final ms = await Repo.adminMatches(c.id);
       pending += ms.where((m) => m.stage == 'league' && !m.finished).length;
-      final table = _computeTable(c.clubIds, ms, _clubName);
+      final table = _computeTable(c.clubIds, ms, _clubName, z.tiebreak);
       final n = table.length;
       for (var i = 0; i < n; i++) {
         final zone = z.zoneAt(i, n);
@@ -1013,12 +1029,14 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
               if (c.kind == 'league' && !zones.isEmpty) ...[
                 const SizedBox(height: 4),
                 Text(zones.summary(), style: const TextStyle(fontSize: 13)),
+                Text('Ισοβαθμία: ${zones.tiebreak == 'h2h' ? 'πρώτα οι μεταξύ τους αγώνες' : 'πρώτα η διαφορά τερμάτων'}',
+                    style: const TextStyle(fontSize: 13, color: AppColors.muted)),
               ],
             ]),
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (c.kind == 'league')
                 OutlinedButton.icon(
-                    style: _compact, onPressed: () => _zonesSettings(c), icon: const Icon(Icons.swap_vert), label: const Text('Άνοδος / Υποβιβασμός')),
+                    style: _compact, onPressed: () => _zonesSettings(c), icon: const Icon(Icons.swap_vert), label: const Text('Κανόνες βαθμολογίας')),
               OutlinedButton.icon(style: _compact, onPressed: () => _editClubs(c), icon: const Icon(Icons.groups_outlined), label: Text(c.kind == 'youth' ? 'Ακαδημίες' : 'Ομάδες')),
               FilledButton.icon(style: _compact, onPressed: () => _draw(c), icon: const Icon(Icons.shuffle), label: const Text('Κλήρωση')),
               IconButton(

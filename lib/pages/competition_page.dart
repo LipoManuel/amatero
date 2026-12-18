@@ -58,8 +58,22 @@ class _CompetitionPageState extends State<CompetitionPage> {
       } else {
         _title = await Repo.competitionTitle(_compId!);
         if (widget.view == CompetitionView.standings) {
-          _table = await Repo.standings(_compId!);
-          _zones = TableZones.fromSettings(await Repo.competitionSettings(_compId!));
+          final table = await Repo.standings(_compId!);
+          final zones = TableZones.fromSettings(await Repo.competitionSettings(_compId!));
+          final results = [
+            for (final m in await Repo.matches(_compId!))
+              if (m.finished && m.matchday < semiMatchday && m.homeScore != null && m.awayScore != null)
+                (m.home, m.away, m.homeScore!, m.awayScore!),
+          ];
+          _zones = zones;
+          _table = sortStandings(table,
+              key: (r) => r.club,
+              name: (r) => r.club,
+              pts: (r) => r.points,
+              gd: (r) => r.goalDiff,
+              gf: (r) => r.goalsFor,
+              results: results,
+              tiebreak: zones.tiebreak);
         } else {
           _matches = await Repo.matches(_compId!);
           final wanted = _matches.where((m) => widget.view == CompetitionView.results ? m.finished : !m.finished).map((m) => m.matchday).toSet().toList()..sort();

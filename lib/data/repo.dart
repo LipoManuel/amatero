@@ -179,8 +179,11 @@ class TableZones {
         relegate = (s['relegate_count'] as num?)?.toInt() ?? 0,
         relegateTo = s['relegate_to'] as String?,
         barrage = [for (final p in (s['barrage_positions'] as List? ?? const [])) (p as num).toInt()],
-        barrageNote = s['barrage_note'] as String?;
+        barrageNote = s['barrage_note'] as String?,
+        tiebreak = s['tiebreak'] as String? ?? 'h2h';
   final int promote, relegate;
+  /// h2h: πρώτα οι μεταξύ τους αγώνες. gd: πρώτα η γενική διαφορά τερμάτων.
+  final String tiebreak;
   final String? promoteTo, relegateTo, barrageNote;
   final List<int> barrage;
 
@@ -208,6 +211,58 @@ class TableZones {
         if (relegate > 0)
           '${relegate == 1 ? 'Πέφτει ο τελευταίος' : 'Πέφτουν οι $relegate τελευταίοι'}${relegateTo?.isNotEmpty == true ? ' (→ $relegateTo)' : ''}',
       ].join(' · ');
+}
+
+const tiebreakLabels = {
+  'h2h': 'Μεταξύ τους αγώνες (βαθμοί, διαφορά, γκολ), μετά γενική διαφορά τερμάτων και γκολ',
+  'gd': 'Γενική διαφορά τερμάτων, μετά γκολ υπέρ, μετά μεταξύ τους αγώνες',
+};
+
+/// Ταξινόμηση βαθμολογίας με κριτήρια ισοβαθμίας.
+/// `results`: τελικοί αγώνες κανονικής φάσης ως (γηπεδούχος, φιλοξενούμενος, γκολ γηπ., γκολ φιλ.),
+/// με το ίδιο κλειδί που επιστρέφει το `key`.
+List<T> sortStandings<T>(
+  List<T> rows, {
+  required String Function(T) key,
+  required String Function(T) name,
+  required int Function(T) pts,
+  required int Function(T) gd,
+  required int Function(T) gf,
+  required List<(String, String, int, int)> results,
+  String tiebreak = 'h2h',
+}) {
+  final byPts = <int, List<T>>{};
+  for (final r in rows) {
+    byPts.putIfAbsent(pts(r), () => []).add(r);
+  }
+  final out = <T>[];
+  for (final p in byPts.keys.toList()..sort((a, b) => b - a)) {
+    final group = byPts[p]!;
+    final mini = <String, List<int>>{for (final r in group) key(r): [0, 0, 0]}; // βαθμοί, διαφορά, γκολ
+    if (group.length > 1) {
+      for (final (h, a, hs, as_) in results) {
+        if (!mini.containsKey(h) || !mini.containsKey(a)) continue;
+        mini[h]![0] += hs > as_ ? 3 : (hs == as_ ? 1 : 0);
+        mini[a]![0] += as_ > hs ? 3 : (hs == as_ ? 1 : 0);
+        mini[h]![1] += hs - as_;
+        mini[a]![1] += as_ - hs;
+        mini[h]![2] += hs;
+        mini[a]![2] += as_;
+      }
+    }
+    int cmp(T x, T y) {
+      final mx = mini[key(x)]!, my = mini[key(y)]!;
+      final h2h = [my[0] - mx[0], my[1] - mx[1], my[2] - mx[2]];
+      final overall = [gd(y) - gd(x), gf(y) - gf(x)];
+      for (final d in tiebreak == 'gd' ? [...overall, ...h2h] : [...h2h, ...overall]) {
+        if (d != 0) return d;
+      }
+      return name(x).compareTo(name(y));
+    }
+
+    out.addAll(group..sort(cmp));
+  }
+  return out;
 }
 
 /// Αγωνιστικές 1..100 είναι η κανονική φάση, 101 οι ημιτελικοί και 102 ο τελικός του Final Four.
