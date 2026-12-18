@@ -98,7 +98,14 @@ class _RegisterPageState extends State<RegisterPage> {
       );
       setState(() => _done = true);
     } on AuthException catch (e) {
-      if (mounted) showMessage(context, 'Η εγγραφή δεν ολοκληρώθηκε: ${e.message}');
+      if (!mounted) return;
+      final msg = switch (e.code) {
+        'over_email_send_rate_limit' => 'Στάλθηκαν πολλά email επιβεβαίωσης σε λίγο χρόνο. Δοκίμασε ξανά σε λίγη ώρα.',
+        'user_already_exists' || 'email_exists' => 'Υπάρχει ήδη λογαριασμός με αυτό το email.',
+        'weak_password' => 'Ο κωδικός είναι πολύ αδύναμος.',
+        _ => 'Η εγγραφή δεν ολοκληρώθηκε: ${e.message}',
+      };
+      showMessage(context, msg);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
