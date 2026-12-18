@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,7 +8,14 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../auth_layout.dart';
 
-/// Καρτέλα «Διοργανώσεις» της Ένωσης: σεζόν, πρωταθλήματα, κύπελλο, ομάδες και κανονισμός.
+/// Τα κουμπιά του θέματος πιάνουν όλο το πλάτος. Εδώ θέλουμε όσο το κείμενό τους.
+const _compact = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 44)));
+
+const _kindTitle = {'league': 'Πρωτάθλημα', 'cup': 'Κύπελλο'};
+
+/// Καρτέλα «Διοργανώσεις» της Ένωσης.
+/// Αρχική: δύο κάρτες (Πρωτάθλημα, Κύπελλο), σεζόν και κανονισμός.
+/// Σελίδα διοργάνωσης: σεζόν, κατηγορία, ομάδες, κλήρωση, βαθμολογία, πρόγραμμα, Final Four.
 class CompetitionsTab extends StatefulWidget {
   const CompetitionsTab({super.key, required this.unionId});
   final String unionId;
@@ -18,13 +27,20 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   List<SeasonInfo> _seasons = [];
   List<CompetitionInfo> _comps = [];
   List<ClubLite> _clubs = [];
+  List<AdminMatch> _matches = [];
   String? _seasonId;
+  String? _view; // null = αρχική, 'league' ή 'cup'
+  String? _compId;
   bool _loading = true;
   String? _error;
   final _regs = TextEditingController();
   bool _regsDirty = false;
 
   SeasonInfo? get _season => _seasons.where((s) => s.id == _seasonId).firstOrNull;
+  SeasonInfo? get _current => _seasons.where((s) => s.isCurrent).firstOrNull;
+  List<CompetitionInfo> _ofKind(String kind) => _comps.where((c) => c.kind == kind).toList();
+  CompetitionInfo? get _comp => _comps.where((c) => c.id == _compId).firstOrNull;
+  String _clubName(String id) => _clubs.where((c) => c.id == id).firstOrNull?.name ?? '—';
 
   @override
   void initState() {
@@ -38,25 +54,33 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     super.dispose();
   }
 
-  Future<void> _load({String? select}) async {
+  Future<void> _load({String? season, String? comp}) async {
     setState(() => _loading = true);
     try {
       final seasons = await Repo.seasonInfos(widget.unionId);
       final clubs = await Repo.unionClubs(widget.unionId);
-      final id = select ??
+      final sid = season ??
           (seasons.any((s) => s.id == _seasonId) ? _seasonId : null) ??
           seasons.where((s) => s.isCurrent).firstOrNull?.id ??
           seasons.firstOrNull?.id;
-      final comps = id == null ? <CompetitionInfo>[] : await Repo.competitionInfos(id);
+      final comps = sid == null ? <CompetitionInfo>[] : await Repo.competitionInfos(sid);
+      final ofKind = comps.where((c) => c.kind == _view).toList();
+      final cid = (comp != null && ofKind.any((c) => c.id == comp))
+          ? comp
+          : (ofKind.any((c) => c.id == _compId) ? _compId : ofKind.firstOrNull?.id);
+      final matches = cid == null ? <AdminMatch>[] : await Repo.adminMatches(cid);
       if (!mounted) return;
+      final seasonChanged = sid != _seasonId;
       setState(() {
         _seasons = seasons;
         _clubs = clubs;
-        _seasonId = id;
+        _seasonId = sid;
         _comps = comps;
+        _compId = cid;
+        _matches = matches;
         _error = null;
         _loading = false;
-        if (!_regsDirty || select != null) {
+        if (!_regsDirty || seasonChanged) {
           _regs.text = _season?.regulations ?? '';
           _regsDirty = false;
         }
@@ -71,7 +95,16 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     }
   }
 
-  Future<void> _run(Future<void> Function() action, String done, {String? select}) async {
+  void _open(String? kind) {
+    setState(() {
+      _view = kind;
+      _compId = kind == null ? null : _ofKind(kind).firstOrNull?.id;
+      _matches = [];
+    });
+    _load(comp: _compId);
+  }
+
+  Future<void> _run(Future<void> Function() action, String done, {String? season, String? comp}) async {
     try {
       await action();
       if (mounted) showMessage(context, done);
@@ -80,15 +113,33 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     } catch (_) {
       if (mounted) showMessage(context, 'Η αλλαγή δεν αποθηκεύτηκε.');
     }
-    await _load(select: select);
+    await _load(season: season, comp: comp);
   }
 
-  // ---- Σεζόν ----
+  Future<bool> _confirm(String title, String body, {String ok = 'Ναι, διαγραφή', bool danger = true}) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: SizedBox(width: 420, child: Text(body)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
+            FilledButton(
+              style: _compact.merge(danger ? FilledButton.styleFrom(backgroundColor: Colors.red.shade700) : null),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(ok),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  // ---------------- Σεζόν ----------------
 
   static String _suggestSeason(List<SeasonInfo> existing) {
     final now = DateTime.now();
     var y = now.month >= 7 ? now.year : now.year - 1;
-    String name(int y) => '$y-${(y + 1) % 100 < 10 ? '0' : ''}${(y + 1) % 100}';
+    String name(int y) => '$y-${((y + 1) % 100).toString().padLeft(2, '0')}';
     while (existing.any((s) => s.name == name(y))) {
       y++;
     }
@@ -123,89 +174,111 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                   value: copy,
                   onChanged: (v) => setLocal(() => copy = v ?? false),
                   title: Text('Αντιγραφή από ${prev.name}'),
-                  subtitle: const Text('Ίδια πρωταθλήματα, κύπελλο, ομάδες και κανονισμός. Τα αλλάζεις μετά.'),
+                  subtitle: const Text('Ίδιες κατηγορίες πρωταθλήματος και κυπέλλου, ομάδες και κανονισμός, χωρίς αγώνες.'),
                 ),
             ]),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Δημιουργία')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Δημιουργία')),
           ],
         ),
       ),
     );
     if (ok != true || name.text.trim().isEmpty) return;
     String? newId;
-    await _run(() async {
+    final prevComps = [..._comps];
+    try {
       newId = await Repo.createSeason(widget.unionId, name.text.trim(), isCurrent: current);
       if (copy && prev != null) {
-        if (prev.regulations?.isNotEmpty == true) await Repo.updateSeason(newId!, {'regulations': prev.regulations});
-        for (final c in _comps) {
-          final id = await Repo.createCompetition(newId!, name: c.name, kind: c.kind, category: c.category, sortOrder: c.sortOrder);
+        if (prev.regulations?.isNotEmpty == true) await Repo.updateSeason(newId, {'regulations': prev.regulations});
+        for (final c in prevComps) {
+          final id = await Repo.createCompetition(newId, name: c.name, kind: c.kind, category: c.category, sortOrder: c.sortOrder);
+          if (c.settings.isNotEmpty) await Repo.updateCompetition(id, {'settings': c.settings});
           await Repo.setCompetitionClubs(id, c.clubIds);
         }
       }
-    }, 'Δημιουργήθηκε η σεζόν ${name.text.trim()}');
-    if (newId != null) await _load(select: newId);
+      if (mounted) showMessage(context, 'Δημιουργήθηκε η σεζόν ${name.text.trim()}');
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.code == '23505' ? 'Υπάρχει ήδη σεζόν με αυτό το όνομα.' : e.message);
+    }
+    await _load(season: newId);
   }
 
   Future<void> _deleteSeason(SeasonInfo s) async {
     final ok = await _confirm('Διαγραφή σεζόν ${s.name};',
-        'Θα διαγραφούν όλα τα πρωταθλήματα, το κύπελλο, οι αγώνες και ο κανονισμός της σεζόν. Δεν αναιρείται.');
-    if (ok) await _run(() => Repo.deleteSeason(s.id), 'Διαγράφηκε η σεζόν ${s.name}', select: null);
+        'Θα διαγραφούν όλες οι κατηγορίες πρωταθλήματος και κυπέλλου, οι αγώνες και ο κανονισμός της σεζόν. Δεν αναιρείται.');
+    if (!ok) return;
+    setState(() => _seasonId = null);
+    await _run(() => Repo.deleteSeason(s.id), 'Διαγράφηκε η σεζόν ${s.name}');
   }
 
-  // ---- Διοργανώσεις ----
+  Widget _seasonDropdown() => SizedBox(
+        width: 210,
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('season-$_seasonId-${_seasons.length}'),
+          initialValue: _seasonId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Σεζόν', isDense: true, border: OutlineInputBorder()),
+          items: [for (final x in _seasons) DropdownMenuItem(value: x.id, child: Text(x.isCurrent ? '${x.name} (τρέχουσα)' : x.name))],
+          onChanged: (v) => _load(season: v),
+        ),
+      );
 
-  Future<void> _newCompetition(String kind) async {
+  // ---------------- Κατηγορίες ----------------
+
+  Future<void> _newCategory(String kind) async {
     final cup = kind == 'cup';
-    final leagues = _comps.where((c) => !c.isCup).length;
+    final count = _ofKind(kind).length;
     const levels = ['Α΄ Κατηγορία', 'Β΄ Κατηγορία', 'Γ΄ Κατηγορία', 'Δ΄ Κατηγορία'];
-    final name = TextEditingController(text: cup ? 'Κύπελλο' : (leagues < levels.length ? levels[leagues] : ''));
+    final name = TextEditingController(text: cup ? (count == 0 ? 'Κύπελλο' : '') : (count < levels.length ? levels[count] : ''));
     final group = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(cup ? 'Νέο κύπελλο' : 'Νέο πρωτάθλημα'),
+        title: Text(cup ? 'Νέα κατηγορία κυπέλλου' : 'Νέα κατηγορία πρωταθλήματος'),
         content: SizedBox(
           width: 420,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, decoration: const InputDecoration(labelText: 'Όνομα', border: OutlineInputBorder())),
-            if (!cup) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: group,
-                decoration: const InputDecoration(labelText: 'Όμιλος (προαιρετικό), π.χ. 1ος Όμιλος', border: OutlineInputBorder()),
-              ),
-            ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: group,
+              decoration: const InputDecoration(labelText: 'Όμιλος (προαιρετικό), π.χ. 1ος Όμιλος', border: OutlineInputBorder()),
+            ),
           ]),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Δημιουργία')),
+          FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Δημιουργία')),
         ],
       ),
     );
     if (ok != true || name.text.trim().isEmpty || _seasonId == null) return;
     final g = group.text.trim();
     final full = g.isEmpty ? name.text.trim() : '${name.text.trim()} – $g';
-    await _run(
-      () => Repo.createCompetition(_seasonId!, name: full, kind: kind, category: g.isEmpty ? null : g, sortOrder: cup ? 100 : leagues),
-      'Δημιουργήθηκε: $full',
-    );
+    try {
+      final id = await Repo.createCompetition(_seasonId!, name: full, kind: kind, category: g.isEmpty ? null : g, sortOrder: count);
+      if (cup) await Repo.updateCompetition(id, {'settings': {'final_four': 'top4'}});
+      if (mounted) showMessage(context, 'Δημιουργήθηκε: $full');
+      await _load(comp: id);
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    }
   }
 
-  Future<void> _deleteCompetition(CompetitionInfo c) async {
-    final ok = await _confirm('Διαγραφή «${c.name}»;', 'Θα διαγραφούν και οι αγώνες της διοργάνωσης. Δεν αναιρείται.');
-    if (ok) await _run(() => Repo.deleteCompetition(c.id), 'Διαγράφηκε: ${c.name}');
+  Future<void> _deleteCategory(CompetitionInfo c) async {
+    final ok = await _confirm('Διαγραφή «${c.name}»;', 'Θα διαγραφούν και όλοι οι αγώνες της. Δεν αναιρείται.');
+    if (!ok) return;
+    setState(() => _compId = null);
+    await _run(() => Repo.deleteCompetition(c.id), 'Διαγράφηκε: ${c.name}');
   }
 
   Future<void> _editClubs(CompetitionInfo c) async {
     final selected = {...c.clubIds};
     final search = TextEditingController();
-    // Σε ποιο άλλο πρωτάθλημα της σεζόν είναι ήδη κάθε ομάδα.
     final elsewhere = <String, String>{
-      for (final o in _comps.where((o) => !o.isCup && o.id != c.id))
+      for (final o in _comps.where((o) => o.kind == c.kind && o.id != c.id))
         for (final id in o.clubIds) id: o.name,
     };
     final ok = await showDialog<bool>(
@@ -222,14 +295,15 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
               TextField(
                 controller: search,
                 onChanged: (_) => setLocal(() {}),
-                decoration: const InputDecoration(hintText: 'Αναζήτηση σωματείου', prefixIcon: Icon(Icons.search), isDense: true, border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    hintText: 'Αναζήτηση σωματείου', prefixIcon: Icon(Icons.search), isDense: true, border: OutlineInputBorder()),
               ),
               const SizedBox(height: 8),
               Row(children: [
                 Text('${selected.length} επιλεγμένες', style: const TextStyle(color: AppColors.muted)),
                 const Spacer(),
                 TextButton(
-                  onPressed: () => setLocal(() => selected.addAll(shown.where((cl) => c.isCup || !elsewhere.containsKey(cl.id)).map((cl) => cl.id))),
+                  onPressed: () => setLocal(() => selected.addAll(shown.where((cl) => !elsewhere.containsKey(cl.id)).map((cl) => cl.id))),
                   child: const Text('Επιλογή όλων'),
                 ),
                 TextButton(onPressed: () => setLocal(selected.clear), child: const Text('Καμία')),
@@ -245,10 +319,9 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                             value: selected.contains(cl.id),
                             onChanged: (v) => setLocal(() => v == true ? selected.add(cl.id) : selected.remove(cl.id)),
                             title: Text(cl.name),
-                            subtitle: Text([
-                              cl.city,
-                              if (!c.isCup && elsewhere[cl.id] != null) 'ήδη στο ${elsewhere[cl.id]}',
-                            ].whereType<String>().join(' · ')),
+                            subtitle: Text([cl.city, if (elsewhere[cl.id] != null) 'ήδη στην ${elsewhere[cl.id]}']
+                                .whereType<String>()
+                                .join(' · ')),
                           ),
                       ]),
               ),
@@ -256,7 +329,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Αποθήκευση')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Αποθήκευση')),
           ],
         );
       }),
@@ -264,149 +337,623 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     if (ok == true) await _run(() => Repo.setCompetitionClubs(c.id, selected), 'Αποθηκεύτηκαν οι ομάδες (${selected.length})');
   }
 
-  Future<bool> _confirm(String title, String body) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Ναι, διαγραφή'),
+  // ---------------- Κλήρωση ----------------
+
+  /// Κυκλικό σύστημα (round robin): κάθε ομάδα παίζει μία φορά με κάθε άλλη ανά γύρο.
+  static List<Map<String, dynamic>> _roundRobin(List<String> clubIds, {required bool double}) {
+    final teams = <String?>[...clubIds]..shuffle(Random());
+    if (teams.length.isOdd) teams.add(null); // ρεπό
+    final n = teams.length;
+    final firstLeg = <Map<String, dynamic>>[];
+    var list = [...teams];
+    for (var r = 0; r < n - 1; r++) {
+      for (var i = 0; i < n ~/ 2; i++) {
+        final a = list[i], b = list[n - 1 - i];
+        if (a == null || b == null) continue;
+        final aHome = i == 0 ? r.isEven : (i + r).isEven;
+        firstLeg.add({'matchday': r + 1, 'home_club_id': aHome ? a : b, 'away_club_id': aHome ? b : a, 'stage': 'league'});
+      }
+      list = [list.first, list.last, ...list.sublist(1, n - 1)];
+    }
+    if (!double) return firstLeg;
+    return [
+      ...firstLeg,
+      for (final m in firstLeg)
+        {'matchday': (m['matchday'] as int) + n - 1, 'home_club_id': m['away_club_id'], 'away_club_id': m['home_club_id'], 'stage': 'league'},
+    ];
+  }
+
+  Future<void> _draw(CompetitionInfo c) async {
+    if (c.clubIds.length < 2) {
+      showMessage(context, 'Βάλε πρώτα τουλάχιστον 2 ομάδες.');
+      return;
+    }
+    var double = !c.isCup;
+    final existing = _matches.length;
+    final played = _matches.where((m) => m.finished).length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) {
+          final n = c.clubIds.length + (c.clubIds.length.isOdd ? 1 : 0);
+          final rounds = (n - 1) * (double ? 2 : 1);
+          return AlertDialog(
+            title: Text('Κλήρωση: ${c.name}'),
+            content: SizedBox(
+              width: 440,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${c.clubIds.length} ομάδες. Η σειρά των αγώνων βγαίνει τυχαία.'),
+                const SizedBox(height: 8),
+                RadioGroup<bool>(
+                  groupValue: double,
+                  onChanged: (v) => setLocal(() => double = v ?? double),
+                  child: const Column(children: [
+                    RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: true, title: Text('Διπλός γύρος (εντός και εκτός)')),
+                    RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: false, title: Text('Μονός γύρος')),
+                  ]),
+                ),
+                Text('$rounds αγωνιστικές${c.clubIds.length.isOdd ? ', με μία ομάδα σε ρεπό κάθε αγωνιστική' : ''}.',
+                    style: const TextStyle(color: AppColors.muted)),
+                if (existing > 0) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Υπάρχει ήδη πρόγραμμα με $existing αγώνες${played > 0 ? ', $played με αποτέλεσμα' : ''}. Η νέα κλήρωση το αντικαθιστά.',
+                    style: TextStyle(color: Colors.red.shade700),
+                  ),
+                ],
+              ]),
             ),
-          ],
-        ),
-      ) ==
-      true;
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
+              FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Κλήρωση')),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok != true) return;
+    final rows = _roundRobin(c.clubIds.toList(), double: double);
+    await _run(() => Repo.replaceMatches(c.id, stages: const ['league', 'semi', 'final'], rows: rows),
+        'Έγινε η κλήρωση: ${rows.length} αγώνες', comp: c.id);
+  }
 
-  // ---- Εμφάνιση ----
+  // ---------------- Βαθμολογία ----------------
 
-  @override
-  Widget build(BuildContext context) {
-    if (_loading && _seasons.isEmpty) return const Center(child: CircularProgressIndicator());
-    if (_error != null) return Center(child: Text(_error!, style: TextStyle(color: Colors.red.shade700)));
-    final s = _season;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Διοργανώσεις', style: display(26, weight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            const Text('Κάθε σεζόν φτιάχνεις τα πρωταθλήματα, το κύπελλο και τον κανονισμό της.', style: TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 16),
-            Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              if (_seasons.isNotEmpty)
-                SizedBox(
-                  width: 220,
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey('season-$_seasonId-${_seasons.length}'),
-                    initialValue: _seasonId,
-                    decoration: const InputDecoration(labelText: 'Σεζόν', isDense: true, border: OutlineInputBorder()),
-                    items: [
-                      for (final x in _seasons) DropdownMenuItem(value: x.id, child: Text(x.isCurrent ? '${x.name} (τρέχουσα)' : x.name)),
-                    ],
-                    onChanged: (v) => _load(select: v),
-                  ),
-                ),
-              FilledButton.icon(onPressed: _newSeason, icon: const Icon(Icons.add), label: const Text('Νέα σεζόν')),
-              if (s != null && !s.isCurrent)
-                OutlinedButton(
-                  onPressed: () => _run(() => Repo.updateSeason(s.id, {'is_current': true}), 'Η ${s.name} είναι τώρα η τρέχουσα σεζόν'),
-                  child: const Text('Ορισμός ως τρέχουσα'),
-                ),
-              if (s != null)
-                IconButton(
-                  tooltip: 'Διαγραφή σεζόν',
-                  onPressed: () => _deleteSeason(s),
-                  icon: Icon(Icons.delete_outline, color: Colors.red.shade700),
-                ),
-            ]),
-            if (s == null) ...[
-              const SizedBox(height: 32),
-              const Text('Δεν υπάρχει ακόμα σεζόν. Πάτα «Νέα σεζόν» για να ξεκινήσεις.', style: TextStyle(color: AppColors.muted)),
-            ] else ...[
-              _section('Πρωταθλήματα', 'Νέο πρωτάθλημα', () => _newCompetition('league'), _comps.where((c) => !c.isCup).toList(),
-                  'Δεν υπάρχει ακόμα πρωτάθλημα σε αυτή τη σεζόν.'),
-              _section('Κύπελλο', 'Νέο κύπελλο', () => _newCompetition('cup'), _comps.where((c) => c.isCup).toList(),
-                  'Δεν υπάρχει ακόμα κύπελλο σε αυτή τη σεζόν.'),
-              const SizedBox(height: 28),
-              Text('Κανονισμός / Καταστατικό σεζόν', style: display(18, weight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              const Text('Η προκήρυξη της σεζόν: συστήματα διεξαγωγής, ανόδους-υποβιβασμούς, κανόνες ηλικιών, πειθαρχικά κ.λπ.',
+  List<_Row> _table(CompetitionInfo c) {
+    final rows = {for (final id in c.clubIds) id: _Row(id, _clubName(id))};
+    for (final m in _matches.where((m) => m.stage == 'league' && m.finished)) {
+      rows.putIfAbsent(m.homeId, () => _Row(m.homeId, m.home)).add(m.homeScore!, m.awayScore!);
+      rows.putIfAbsent(m.awayId, () => _Row(m.awayId, m.away)).add(m.awayScore!, m.homeScore!);
+    }
+    return rows.values.toList()
+      ..sort((x, y) {
+        for (final d in [y.pts - x.pts, y.gd - x.gd, y.gf - x.gf]) {
+          if (d != 0) return d;
+        }
+        return x.name.compareTo(y.name);
+      });
+  }
+
+  // ---------------- Final Four (κύπελλο) ----------------
+
+  Future<void> _finalFourSettings(CompetitionInfo c) async {
+    var mode = (c.settings['final_four'] as String?) ?? 'top4';
+    String? extra = c.settings['extra_club_id'] as String?;
+    final candidates = _clubs.where((cl) => !c.clubIds.contains(cl.id)).toList();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Final Four'),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Μετά τη league phase, ποιοι παίζουν στο Final Four; Ορίζεται από τον κανονισμό της Ένωσης.',
                   style: TextStyle(color: AppColors.muted)),
-              const SizedBox(height: 10),
-              AppCard(
-                padding: const EdgeInsets.all(12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  TextField(
-                    controller: _regs,
-                    minLines: 8,
-                    maxLines: 30,
-                    onChanged: (_) => setState(() => _regsDirty = true),
-                    decoration: const InputDecoration(hintText: 'Γράψε ή επικόλλησε εδώ τον κανονισμό...', border: InputBorder.none),
-                  ),
-                  FilledButton(
-                    onPressed: _regsDirty
-                        ? () => _run(() async {
-                              await Repo.updateSeason(s.id, {'regulations': _regs.text.trim().isEmpty ? null : _regs.text.trim()});
-                              _regsDirty = false;
-                            }, 'Αποθηκεύτηκε ο κανονισμός')
-                        : null,
-                    child: const Text('Αποθήκευση κανονισμού'),
+              const SizedBox(height: 8),
+              RadioGroup<String>(
+                groupValue: mode,
+                onChanged: (v) => setLocal(() => mode = v ?? mode),
+                child: const Column(children: [
+                  RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'top4', title: Text('Οι 4 πρώτοι της βαθμολογίας')),
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'top3_plus_one',
+                    title: Text('Οι 3 πρώτοι και μία ομάδα από έξω'),
+                    subtitle: Text('Π.χ. η ομάδα της Ένωσης που παίζει στη Γ΄ Εθνική'),
                   ),
                 ]),
               ),
-            ],
+              if (mode == 'top3_plus_one')
+                DropdownButtonFormField<String>(
+                  initialValue: candidates.any((cl) => cl.id == extra) ? extra : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: '4η ομάδα', border: OutlineInputBorder()),
+                  items: [for (final cl in candidates) DropdownMenuItem(value: cl.id, child: Text(cl.name))],
+                  onChanged: (v) => setLocal(() => extra = v),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Αποθήκευση')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    if (mode == 'top3_plus_one' && extra == null) {
+      if (mounted) showMessage(context, 'Διάλεξε την 4η ομάδα.');
+      return;
+    }
+    final settings = {...c.settings, 'final_four': mode}..remove('extra_club_id');
+    if (mode == 'top3_plus_one') settings['extra_club_id'] = extra;
+    await _run(() => Repo.updateCompetition(c.id, {'settings': settings}), 'Αποθηκεύτηκαν οι ρυθμίσεις Final Four', comp: c.id);
+  }
+
+  Future<void> _makeSemis(CompetitionInfo c) async {
+    final league = _matches.where((m) => m.stage == 'league').toList();
+    final table = _table(c);
+    final mode = (c.settings['final_four'] as String?) ?? 'top4';
+    final extra = c.settings['extra_club_id'] as String?;
+    if (mode == 'top3_plus_one' && extra == null) {
+      showMessage(context, 'Όρισε πρώτα την 4η ομάδα στις ρυθμίσεις Final Four.');
+      return;
+    }
+    if (table.length < (mode == 'top4' ? 4 : 3)) {
+      showMessage(context, 'Δεν υπάρχουν αρκετές ομάδες για Final Four.');
+      return;
+    }
+    final pending = league.where((m) => !m.finished).length;
+    final seeds = mode == 'top4' ? table.take(4).map((r) => r.id).toList() : [...table.take(3).map((r) => r.id), extra!];
+    final names = [for (final id in seeds) _clubName(id)];
+    final ok = await _confirm(
+      'Δημιουργία ημιτελικών',
+      '${names[0]} – ${names[3]}\n${names[1]} – ${names[2]}'
+          '${pending > 0 ? '\n\nΠροσοχή: $pending αγώνες της league phase δεν έχουν ακόμα αποτέλεσμα. Οι ημιτελικοί βγαίνουν με τη σημερινή βαθμολογία.' : ''}',
+      ok: 'Δημιουργία',
+      danger: false,
+    );
+    if (!ok) return;
+    await _run(
+      () => Repo.replaceMatches(c.id, stages: const ['semi', 'final'], rows: [
+        {'matchday': semiMatchday, 'stage': 'semi', 'home_club_id': seeds[0], 'away_club_id': seeds[3]},
+        {'matchday': semiMatchday, 'stage': 'semi', 'home_club_id': seeds[1], 'away_club_id': seeds[2]},
+      ]),
+      'Δημιουργήθηκαν οι ημιτελικοί',
+      comp: c.id,
+    );
+  }
+
+  Future<void> _makeFinal(CompetitionInfo c) async {
+    final semis = _matches.where((m) => m.stage == 'semi').toList();
+    if (semis.length != 2) return;
+    final winners = <String?>[
+      for (final m in semis)
+        !m.finished || m.homeScore == m.awayScore ? null : (m.homeScore! > m.awayScore! ? m.homeId : m.awayId),
+    ];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Δημιουργία τελικού'),
+          content: SizedBox(
+            width: 440,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Ποιος προκρίθηκε από κάθε ημιτελικό; Σε ισοπαλία, π.χ. στα πέναλτι, διάλεξε εσύ.',
+                  style: TextStyle(color: AppColors.muted)),
+              for (var i = 0; i < 2; i++) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: winners[i],
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: '${semis[i].home} – ${semis[i].away}'
+                        '${semis[i].finished ? ' (${semis[i].homeScore}-${semis[i].awayScore})' : ''}',
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem(value: semis[i].homeId, child: Text(semis[i].home)),
+                    DropdownMenuItem(value: semis[i].awayId, child: Text(semis[i].away)),
+                  ],
+                  onChanged: (v) => setLocal(() => winners[i] = v),
+                ),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Δημιουργία')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    if (winners.contains(null)) {
+      if (mounted) showMessage(context, 'Διάλεξε νικητή και στους δύο ημιτελικούς.');
+      return;
+    }
+    await _run(
+      () => Repo.replaceMatches(c.id, stages: const ['final'], rows: [
+        {'matchday': finalMatchday, 'stage': 'final', 'home_club_id': winners[0], 'away_club_id': winners[1]},
+      ]),
+      'Δημιουργήθηκε ο τελικός',
+      comp: c.id,
+    );
+  }
+
+  // ---------------- Εμφάνιση ----------------
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading && _seasons.isEmpty && _error == null) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Text(_error!, style: TextStyle(color: Colors.red.shade700)));
+    return Stack(children: [
+      SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _view == null ? _hub() : _detail(_view!),
+            ),
+          ),
+        ),
+      ),
+      if (_loading) const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2)),
+    ]);
+  }
+
+  List<Widget> _hub() {
+    final s = _season;
+    return [
+      Text('Διοργανώσεις', style: display(26, weight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      const Text('Διάλεξε πρωτάθλημα ή κύπελλο για να φτιάξεις κατηγορίες, να βάλεις ομάδες και να κάνεις την κλήρωση.',
+          style: TextStyle(color: AppColors.muted)),
+      const SizedBox(height: 16),
+      Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (_seasons.isNotEmpty) _seasonDropdown(),
+        FilledButton.icon(style: _compact, onPressed: _newSeason, icon: const Icon(Icons.add), label: const Text('Νέα σεζόν')),
+        if (s != null && !s.isCurrent)
+          OutlinedButton(
+            style: _compact,
+            onPressed: () => _run(() => Repo.updateSeason(s.id, {'is_current': true}), 'Η ${s.name} είναι τώρα η τρέχουσα σεζόν'),
+            child: const Text('Ορισμός ως τρέχουσα'),
+          ),
+        if (s != null)
+          IconButton(tooltip: 'Διαγραφή σεζόν', onPressed: () => _deleteSeason(s), icon: Icon(Icons.delete_outline, color: Colors.red.shade700)),
+      ]),
+      const SizedBox(height: 20),
+      if (s == null)
+        const Text('Δεν υπάρχει ακόμα σεζόν. Πάτα «Νέα σεζόν» για να ξεκινήσεις.', style: TextStyle(color: AppColors.muted))
+      else ...[
+        LayoutBuilder(builder: (context, box) {
+          final cards = [
+            _bigCard('league', Icons.leaderboard_outlined, 'Κατηγορίες, ομάδες, κλήρωση και βαθμολογία ανά κατηγορία.'),
+            _bigCard('cup', Icons.emoji_events_outlined, 'League phase σαν πρωτάθλημα και Final Four με τους πρώτους.'),
+          ];
+          return box.maxWidth >= 700
+              ? IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(child: cards[0]),
+                    const SizedBox(width: 16),
+                    Expanded(child: cards[1]),
+                  ]),
+                )
+              : Column(children: [cards[0], const SizedBox(height: 12), cards[1]]);
+        }),
+        const SizedBox(height: 32),
+        Text('Κανονισμός / Καταστατικό σεζόν ${s.name}', style: display(18, weight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        const Text('Η προκήρυξη της σεζόν: σύστημα διεξαγωγής, άνοδοι-υποβιβασμοί, Final Four κυπέλλου, κανόνες ηλικιών, πειθαρχικά κ.λπ.',
+            style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 10),
+        AppCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            TextField(
+              controller: _regs,
+              minLines: 8,
+              maxLines: 30,
+              onChanged: (_) => setState(() => _regsDirty = true),
+              decoration: const InputDecoration(hintText: 'Γράψε ή επικόλλησε εδώ τον κανονισμό...', border: InputBorder.none),
+            ),
+            FilledButton(
+              style: _compact,
+              onPressed: _regsDirty
+                  ? () => _run(() async {
+                        await Repo.updateSeason(s.id, {'regulations': _regs.text.trim().isEmpty ? null : _regs.text.trim()});
+                        _regsDirty = false;
+                      }, 'Αποθηκεύτηκε ο κανονισμός')
+                  : null,
+              child: const Text('Αποθήκευση κανονισμού'),
+            ),
+          ]),
+        ),
+      ],
+    ];
+  }
+
+  Widget _bigCard(String kind, IconData icon, String text) {
+    final list = _ofKind(kind);
+    final teams = list.fold<int>(0, (n, c) => n + c.clubIds.length);
+    return Material(
+      color: AppColors.brand,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _open(kind),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(icon, color: AppColors.accent, size: 34),
+                const SizedBox(height: 14),
+                Text(_kindTitle[kind]!, style: display(26, weight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 6),
+                Text(text, style: const TextStyle(color: Color(0xCCFFFFFF))),
+                const SizedBox(height: 14),
+                Text(
+                  list.isEmpty ? 'Καμία κατηγορία ακόμα' : '${list.length} ${list.length == 1 ? 'κατηγορία' : 'κατηγορίες'} · $teams ομάδες',
+                  style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700),
+                ),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.white, size: 32),
           ]),
         ),
       ),
     );
   }
 
-  Widget _section(String title, String addLabel, VoidCallback onAdd, List<CompetitionInfo> list, String empty) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const SizedBox(height: 28),
-        Row(children: [
-          Expanded(child: Text(title, style: display(18, weight: FontWeight.w700))),
-          OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: Text(addLabel)),
-        ]),
-        const SizedBox(height: 10),
-        if (list.isEmpty) Text(empty, style: const TextStyle(color: AppColors.muted)),
-        for (final c in list)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: AppCard(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 10,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text(
-                      c.clubIds.isEmpty ? 'Δεν έχουν μπει ομάδες' : '${c.clubIds.length} ${c.clubIds.length == 1 ? 'ομάδα' : 'ομάδες'}',
-                      style: const TextStyle(color: AppColors.muted),
-                    ),
-                  ]),
-                  Wrap(spacing: 8, children: [
-                    FilledButton.icon(onPressed: () => _editClubs(c), icon: const Icon(Icons.groups_outlined, size: 18), label: const Text('Ομάδες')),
-                    IconButton(
-                      tooltip: 'Διαγραφή',
-                      onPressed: () => _deleteCompetition(c),
-                      icon: Icon(Icons.delete_outline, color: Colors.red.shade700),
-                    ),
-                  ]),
-                ],
-              ),
+  List<Widget> _detail(String kind) {
+    final s = _season;
+    final cur = _current;
+    final list = _ofKind(kind);
+    final c = _comp;
+    return [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(onPressed: () => _open(null), icon: const Icon(Icons.arrow_back), label: const Text('Διοργανώσεις')),
+      ),
+      Text(_kindTitle[kind]!, style: display(28, weight: FontWeight.w800)),
+      const SizedBox(height: 16),
+      Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (cur != null)
+          FilledButton.icon(
+            style: _compact,
+            onPressed: cur.id == _seasonId ? null : () => _load(season: cur.id),
+            icon: const Icon(Icons.today_outlined),
+            label: Text('Τρέχουσα σεζόν (${cur.name})'),
+          ),
+        if (_seasons.isNotEmpty) _seasonDropdown(),
+        if (list.isNotEmpty)
+          SizedBox(
+            width: 260,
+            child: DropdownButtonFormField<String>(
+              key: ValueKey('comp-$_compId-${list.length}'),
+              initialValue: _compId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Κατηγορία', isDense: true, border: OutlineInputBorder()),
+              items: [for (final x in list) DropdownMenuItem(value: x.id, child: Text(x.name, overflow: TextOverflow.ellipsis))],
+              onChanged: (v) => _load(comp: v),
             ),
           ),
+        if (s != null)
+          OutlinedButton.icon(style: _compact, onPressed: () => _newCategory(kind), icon: const Icon(Icons.add), label: const Text('Νέα κατηγορία')),
+      ]),
+      const SizedBox(height: 20),
+      if (s == null)
+        const Text('Φτιάξε πρώτα μια σεζόν από τις Διοργανώσεις.', style: TextStyle(color: AppColors.muted))
+      else if (c == null)
+        Text('Δεν υπάρχει ακόμα κατηγορία ${kind == 'cup' ? 'κυπέλλου' : 'πρωταθλήματος'} στη σεζόν ${s.name}. Πάτα «Νέα κατηγορία».',
+            style: const TextStyle(color: AppColors.muted))
+      else
+        ..._competition(c),
+    ];
+  }
+
+  List<Widget> _competition(CompetitionInfo c) {
+    final league = _matches.where((m) => m.stage == 'league').toList();
+    final semis = _matches.where((m) => m.stage == 'semi').toList();
+    final fin = _matches.where((m) => m.stage == 'final').toList();
+    final table = _table(c);
+    final ffMode = (c.settings['final_four'] as String?) ?? 'top4';
+    final extraId = c.settings['extra_club_id'] as String?;
+    return [
+      AppCard(
+        padding: const EdgeInsets.all(16),
+        child: Wrap(
+          spacing: 16,
+          runSpacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c.name, style: display(20, weight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(
+                [
+                  c.clubIds.isEmpty ? 'Δεν έχουν μπει ομάδες' : '${c.clubIds.length} ομάδες',
+                  league.isEmpty ? 'χωρίς κλήρωση' : '${league.map((m) => m.matchday).toSet().length} αγωνιστικές',
+                ].join(' · '),
+                style: const TextStyle(color: AppColors.muted),
+              ),
+            ]),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(style: _compact, onPressed: () => _editClubs(c), icon: const Icon(Icons.groups_outlined), label: const Text('Ομάδες')),
+              FilledButton.icon(style: _compact, onPressed: () => _draw(c), icon: const Icon(Icons.shuffle), label: const Text('Κλήρωση')),
+              IconButton(
+                  tooltip: 'Διαγραφή κατηγορίας', onPressed: () => _deleteCategory(c), icon: Icon(Icons.delete_outline, color: Colors.red.shade700)),
+            ]),
+          ],
+        ),
+      ),
+      if (c.isCup) ...[
+        const SizedBox(height: 16),
+        AppCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Final Four', style: display(18, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    ffMode == 'top4'
+                        ? 'Οι 4 πρώτοι της league phase'
+                        : 'Οι 3 πρώτοι και ${extraId == null ? 'μία ομάδα από έξω (δεν έχει οριστεί)' : _clubName(extraId)}',
+                    style: const TextStyle(color: AppColors.muted),
+                  ),
+                ]),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton(style: _compact, onPressed: () => _finalFourSettings(c), child: const Text('Ρυθμίσεις')),
+                  if (league.isNotEmpty)
+                    FilledButton(
+                        style: _compact, onPressed: () => _makeSemis(c), child: Text(semis.isEmpty ? 'Δημιουργία ημιτελικών' : 'Νέοι ημιτελικοί')),
+                  if (semis.length == 2)
+                    FilledButton(style: _compact, onPressed: () => _makeFinal(c), child: Text(fin.isEmpty ? 'Δημιουργία τελικού' : 'Νέος τελικός')),
+                ]),
+              ],
+            ),
+            if (semis.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _roundBlock(roundLabel(semiMatchday), semis),
+            ],
+            if (fin.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _roundBlock(roundLabel(finalMatchday), fin),
+            ],
+          ]),
+        ),
+      ],
+      const SizedBox(height: 24),
+      Text(c.isCup ? 'Βαθμολογία league phase' : 'Βαθμολογία', style: display(18, weight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      if (table.isEmpty)
+        const Text('Βάλε ομάδες για να εμφανιστεί η βαθμολογία.', style: TextStyle(color: AppColors.muted))
+      else
+        AppCard(padding: EdgeInsets.zero, child: _StandingsTable(rows: table, highlight: c.isCup ? (ffMode == 'top4' ? 4 : 3) : 0)),
+      const SizedBox(height: 24),
+      Text('Πρόγραμμα', style: display(18, weight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      if (league.isEmpty)
+        const Text('Δεν έχει γίνει ακόμα κλήρωση. Πάτα «Κλήρωση» για να βγει αυτόματα το πρόγραμμα.', style: TextStyle(color: AppColors.muted))
+      else
+        for (final md in (league.map((m) => m.matchday).toSet().toList()..sort()))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _roundBlock(roundLabel(md), league.where((m) => m.matchday == md).toList(), collapsible: true),
+          ),
+    ];
+  }
+
+  Widget _roundBlock(String title, List<AdminMatch> ms, {bool collapsible = false}) {
+    final lines = [
+      for (final m in ms)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Expanded(child: Text(m.home, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis)),
+            SizedBox(
+              width: 64,
+              child: Text(m.finished ? '${m.homeScore} - ${m.awayScore}' : '–',
+                  textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            Expanded(child: Text(m.away, overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+    ];
+    if (!collapsible) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.muted)),
+        ...lines,
       ]);
+    }
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${ms.length} αγώνες · ${ms.where((m) => m.finished).length} με αποτέλεσμα',
+              style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          children: lines,
+        ),
+      ),
+    );
+  }
+}
+
+class _Row {
+  _Row(this.id, this.name);
+  final String id, name;
+  int p = 0, w = 0, d = 0, l = 0, gf = 0, ga = 0;
+  int get gd => gf - ga;
+  int get pts => w * 3 + d;
+  void add(int f, int a) {
+    p++;
+    gf += f;
+    ga += a;
+    if (f > a) {
+      w++;
+    } else if (f == a) {
+      d++;
+    } else {
+      l++;
+    }
+  }
+}
+
+class _StandingsTable extends StatelessWidget {
+  const _StandingsTable({required this.rows, this.highlight = 0});
+  final List<_Row> rows;
+  final int highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    const head = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted);
+    Widget cell(String t, {TextStyle? style, double w = 36}) => SizedBox(width: w, child: Text(t, textAlign: TextAlign.center, style: style));
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(children: [
+          cell('#', style: head, w: 28),
+          const Expanded(child: Text('Ομάδα', style: head)),
+          cell('Αγ', style: head),
+          cell('Ν', style: head),
+          cell('Ι', style: head),
+          cell('Η', style: head),
+          cell('Γκολ', style: head, w: 56),
+          cell('Βαθ', style: head, w: 44),
+        ]),
+      ),
+      for (var i = 0; i < rows.length; i++)
+        Container(
+          decoration: BoxDecoration(
+            color: i < highlight ? AppColors.accent.withValues(alpha: 0.18) : null,
+            border: const Border(top: BorderSide(color: AppColors.line)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(children: [
+            cell('${i + 1}', w: 28, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Expanded(child: Text(rows[i].name, overflow: TextOverflow.ellipsis)),
+            cell('${rows[i].p}'),
+            cell('${rows[i].w}'),
+            cell('${rows[i].d}'),
+            cell('${rows[i].l}'),
+            cell('${rows[i].gf}:${rows[i].ga}', w: 56),
+            cell('${rows[i].pts}', w: 44, style: const TextStyle(fontWeight: FontWeight.w800)),
+          ]),
+        ),
+    ]);
+  }
 }

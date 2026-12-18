@@ -151,11 +151,13 @@ class CompetitionInfo {
         category = j['category'] as String?,
         kind = j['kind'] as String,
         sortOrder = j['sort_order'] as int,
+        settings = Map<String, dynamic>.from(j['settings'] as Map? ?? const {}),
         clubIds = {for (final r in (j['competition_clubs'] as List? ?? const [])) (r as Map)['club_id'] as String};
   final String id, name, kind;
   final String? category;
   final int sortOrder;
   final Set<String> clubIds;
+  final Map<String, dynamic> settings;
   bool get isCup => kind == 'cup';
 }
 
@@ -166,6 +168,33 @@ class ClubLite {
         city = j['city'] as String?;
   final String id, name;
   final String? city;
+}
+
+/// Αγωνιστικές 1..100 είναι η κανονική φάση, 101 οι ημιτελικοί και 102 ο τελικός του Final Four.
+const semiMatchday = 101, finalMatchday = 102;
+String roundLabel(int matchday) => switch (matchday) {
+      semiMatchday => 'Ημιτελικοί',
+      finalMatchday => 'Τελικός',
+      _ => '$matchdayη Αγωνιστική',
+    };
+
+/// Αγώνας όπως τον βλέπει η διαχείριση της Ένωσης.
+class AdminMatch {
+  AdminMatch.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        matchday = j['matchday'] as int,
+        stage = j['stage'] as String,
+        homeId = j['home_club_id'] as String,
+        awayId = j['away_club_id'] as String,
+        home = (j['home'] as Map)['name'] as String,
+        away = (j['away'] as Map)['name'] as String,
+        homeScore = j['home_score'] as int?,
+        awayScore = j['away_score'] as int?,
+        status = j['status'] as String;
+  final String id, stage, homeId, awayId, home, away, status;
+  final int matchday;
+  final int? homeScore, awayScore;
+  bool get finished => status == 'finished' && homeScore != null && awayScore != null;
 }
 
 class Repo {
@@ -286,7 +315,7 @@ class Repo {
   static Future<List<CompetitionInfo>> competitionInfos(String seasonId) async {
     final rows = await db
         .from('competitions')
-        .select('id, name, category, kind, sort_order, competition_clubs(club_id)')
+        .select('id, name, category, kind, sort_order, settings, competition_clubs(club_id)')
         .eq('season_id', seasonId)
         .order('sort_order')
         .order('name');
@@ -313,6 +342,26 @@ class Repo {
     await db.from('competition_clubs').delete().eq('competition_id', competitionId);
     if (clubIds.isNotEmpty) {
       await db.from('competition_clubs').insert([for (final c in clubIds) {'competition_id': competitionId, 'club_id': c}]);
+    }
+  }
+
+  static Future<void> updateCompetition(String id, Map<String, dynamic> values) => db.from('competitions').update(values).eq('id', id);
+
+  static Future<List<AdminMatch>> adminMatches(String competitionId) async {
+    final rows = await db
+        .from('matches')
+        .select('id, matchday, stage, home_club_id, away_club_id, home_score, away_score, status, '
+            'home:clubs!matches_home_club_id_fkey(name), away:clubs!matches_away_club_id_fkey(name)')
+        .eq('competition_id', competitionId)
+        .order('matchday');
+    return [for (final r in rows) AdminMatch.fromJson(r)];
+  }
+
+  /// Σβήνει τους αγώνες των σταδίων που δίνονται και βάζει τους νέους.
+  static Future<void> replaceMatches(String competitionId, {required List<String> stages, required List<Map<String, dynamic>> rows}) async {
+    await db.from('matches').delete().eq('competition_id', competitionId).inFilter('stage', stages);
+    if (rows.isNotEmpty) {
+      await db.from('matches').insert([for (final r in rows) {...r, 'competition_id': competitionId}]);
     }
   }
 }

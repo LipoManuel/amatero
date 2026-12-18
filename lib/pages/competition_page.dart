@@ -151,7 +151,7 @@ class _CompetitionPageState extends State<CompetitionPage> {
           onPressed: idx > 0 ? () => setState(() => _matchday = days[idx - 1]) : null,
           icon: const Icon(Icons.chevron_left),
         ),
-        Expanded(child: Text('$_matchday${'η'} Αγωνιστική', textAlign: TextAlign.center, style: display(17, weight: FontWeight.w700))),
+        Expanded(child: Text(roundLabel(_matchday!), textAlign: TextAlign.center, style: display(17, weight: FontWeight.w700))),
         IconButton.outlined(
           tooltip: 'Επόμενη αγωνιστική',
           onPressed: idx < days.length - 1 ? () => setState(() => _matchday = days[idx + 1]) : null,
