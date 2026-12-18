@@ -252,6 +252,14 @@ class _UsersState extends State<_Users> {
     return true;
   }
 
+  _UserCard _card(Profile p) => _UserCard(
+        p: p,
+        onSet: _set,
+        onDelete: widget.canDelete && p.role != 'super_admin' ? _delete : null,
+        canApprove: widget.approveRoles.contains(p.role),
+        canManage: p.role != 'super_admin' && (widget.manageRoles == null || widget.manageRoles!.contains(p.role)),
+      );
+
   static String _sortKey(Profile p) => _norm(p.clubName ?? p.fullName ?? p.email);
 
   /// Πεζά και χωρίς τόνους, για αναζήτηση.
@@ -491,14 +499,10 @@ class _UsersState extends State<_Users> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text('${list.length} από ${inScope.length}', style: const TextStyle(color: AppColors.muted)),
                     ),
-                  for (final p in list)
-                    _UserCard(
-                      p: p,
-                      onSet: _set,
-                      onDelete: widget.canDelete && p.role != 'super_admin' ? _delete : null,
-                      canApprove: widget.approveRoles.contains(p.role),
-                      canManage: p.role != 'super_admin' && (widget.manageRoles == null || widget.manageRoles!.contains(p.role)),
-                    )
+                  if (widget.searchable)
+                    _UserGrid(cards: [for (final p in list) _card(p)])
+                  else
+                    for (final p in list) _card(p),
                 ];
               }(),
             ],
@@ -916,4 +920,123 @@ class _CategoryCard extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Κάρτες χρηστών σε πλέγμα: 3 στήλες σε υπολογιστή, 2 σε tablet, 1 σε κινητό.
+class _UserGrid extends StatelessWidget {
+  const _UserGrid({required this.cards});
+  final List<_UserCard> cards;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        const gap = 12.0;
+        final cols = box.maxWidth >= 960 ? 3 : (box.maxWidth >= 620 ? 2 : 1);
+        final w = (box.maxWidth - gap * (cols - 1)) / cols;
+        final rows = <Widget>[];
+        for (var i = 0; i < cards.length; i += cols) {
+          final chunk = cards.sublist(i, (i + cols).clamp(0, cards.length));
+          rows.add(Padding(
+            padding: const EdgeInsets.only(bottom: gap),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var j = 0; j < cols; j++) ...[
+                  if (j > 0) const SizedBox(width: gap),
+                  SizedBox(width: w, child: j < chunk.length ? _GridCard(card: chunk[j]) : const SizedBox()),
+                ],
+              ]),
+            ),
+          ));
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+      });
+}
+
+class _GridCard extends StatelessWidget {
+  const _GridCard({required this.card});
+  final _UserCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = card.p;
+    final club = p.role == 'club_admin';
+    final req = p.clubRequest;
+    final title = club ? (p.clubName ?? req?['club_name'] as String? ?? 'Σωματείο') : (p.fullName ?? p.email);
+    final statusColor = switch (p.status) {
+      'approved' => const Color(0xFF2E9E5B),
+      'pending' => const Color(0xFFE0A100),
+      _ => const Color(0xFFD64545),
+    };
+    final facts = club
+        ? [
+            if (req?['founded_year'] != null) ('Ίδρυση', '${req!['founded_year']}'),
+            if ((p.clubCity ?? req?['city']) != null) ('Έδρα', (p.clubCity ?? req?['city']) as String),
+            if (req?['home_ground'] != null) ('Γήπεδο', req!['home_ground'] as String),
+            if (req?['colors'] != null) ('Χρώματα', req!['colors'] as String),
+          ]
+        : [
+            if (p.licenseNo?.isNotEmpty == true) ('Δίπλωμα', p.licenseNo!),
+            if (p.unionName != null) ('Ένωση', p.unionName!),
+          ];
+    final contact = [
+      if (club && req?['club_email'] != null) req!['club_email'] as String else p.email,
+      if (club && req?['club_phone'] != null) req!['club_phone'] as String else if (p.phone?.isNotEmpty == true) p.phone!,
+    ];
+    final actions = card._actions();
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          club
+              ? Crest(title, size: 44)
+              : CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.brand,
+                  child: Text(
+                    title.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join(),
+                    style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w800),
+                  ),
+                ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(club ? 'Πρόεδρος: ${p.fullName ?? p.email}' : 'Διαιτητής',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13), overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+            child: Text(_UserCard.statusLabels[p.status] ?? p.status,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: statusColor)),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        for (final (k, v) in facts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 72, child: Text(k, style: const TextStyle(fontSize: 13, color: AppColors.muted))),
+              Expanded(child: Text(v, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+            ]),
+          ),
+        const Divider(height: 20),
+        for (final c in contact)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(children: [
+              Icon(c.contains('@') ? Icons.mail_outline : Icons.phone_outlined, size: 16, color: AppColors.muted),
+              const SizedBox(width: 8),
+              Expanded(child: Text(c, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+            ]),
+          ),
+        const Spacer(),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: actions),
+        ],
+      ]),
+    );
+  }
 }
