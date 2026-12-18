@@ -226,18 +226,52 @@ class _UsersState extends State<_Users> {
   }
 
   Future<void> _delete(Profile p) async {
+    Map<String, dynamic> scope;
+    try {
+      scope = await Repo.deleteUserPreview(p.id);
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message);
+      return;
+    } catch (_) {
+      if (mounted) showMessage(context, 'Δεν φόρτωσαν τα στοιχεία του χρήστη.');
+      return;
+    }
+    if (!mounted) return;
+    final unions = List<String>.from(scope['unions'] ?? const []);
+    final clubs = List<String>.from(scope['clubs'] ?? const []);
+    final users = (scope['users'] as num?)?.toInt() ?? 0;
+    final matches = (scope['matches'] as num?)?.toInt() ?? 0;
+    final also = [
+      if (unions.isNotEmpty) 'Ένωση: ${unions.join(', ')}, με τα μέλη, τις σεζόν και τις διοργανώσεις της',
+      if (clubs.isNotEmpty) '${clubs.length == 1 ? 'Σωματείο' : 'Σωματεία (${clubs.length})'}: ${clubs.join(', ')}',
+      if (users > 0) '$users ${users == 1 ? 'ακόμα λογαριασμός' : 'ακόμα λογαριασμοί'} που ανήκουν σε αυτά',
+      if (matches > 0) '$matches ${matches == 1 ? 'αγώνας' : 'αγώνες'}',
+    ];
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Διαγραφή χρήστη'),
-        content: Text('Θέλεις σίγουρα να διαγράψεις τον λογαριασμό ${p.email}; Αυτό δεν αναιρείται. '
-            'Αν ο χρήστης είναι πρόεδρος Ένωσης ή σωματείου, η Ένωση ή το σωματείο μένει χωρίς πρόεδρο.'),
+        title: const Text('Είσαι σίγουρος;'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Θα διαγραφεί οριστικά ο λογαριασμός ${p.email}.'),
+            if (also.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('Μαζί του διαγράφονται:', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              for (final line in also) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $line')),
+            ],
+            const SizedBox(height: 12),
+            Text('Η διαγραφή δεν αναιρείται. Αν θέλεις απλώς να μην μπαίνει, πάτα «Απενεργοποίηση».',
+                style: TextStyle(color: Colors.red.shade700)),
+          ]),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Διαγραφή'),
+            child: const Text('Ναι, διαγραφή'),
           ),
         ],
       ),

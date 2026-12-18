@@ -184,6 +184,10 @@ class Repo {
   /// Οριστική διαγραφή χρήστη (μόνο Super Admin).
   static Future<void> deleteUser(String profileId) => db.rpc('delete_user', params: {'target': profileId});
 
+  /// Τι θα σβηστεί μαζί με τον χρήστη: Ενώσεις, σωματεία, άλλοι λογαριασμοί, αγώνες.
+  static Future<Map<String, dynamic>> deleteUserPreview(String profileId) async =>
+      Map<String, dynamic>.from(await db.rpc('delete_user_preview', params: {'target': profileId}) as Map);
+
   static Future<Map<String, int>> counts() async {
     Future<int> c(String t) async => (await db.from(t).select('id').count(CountOption.exact)).count;
     final r = await Future.wait([c('unions'), c('clubs'), c('matches'), c('profiles')]);
