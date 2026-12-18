@@ -54,6 +54,16 @@ class StandingRow {
         goalsAgainst = j['goals_against'] as int,
         goalDiff = j['goal_diff'] as int,
         points = j['points'] as int;
+  /// Ομάδα χωρίς αγώνες ακόμα: όλα μηδέν.
+  StandingRow.empty(this.club)
+      : played = 0,
+        won = 0,
+        drawn = 0,
+        lost = 0,
+        goalsFor = 0,
+        goalsAgainst = 0,
+        goalDiff = 0,
+        points = 0;
   final String club;
   final int played, won, drawn, lost, goalsFor, goalsAgainst, goalDiff, points;
 }
@@ -313,6 +323,12 @@ class Repo {
     final r = await db.from('competitions').select('name, seasons(name, unions(name))').eq('id', competitionId).single();
     final s = r['seasons'] as Map;
     return '${(s['unions'] as Map)['name']} · ${r['name']} · ${s['name']}';
+  }
+
+  /// Ονόματα των ομάδων που συμμετέχουν σε μια διοργάνωση.
+  static Future<List<String>> participants(String competitionId) async {
+    final rows = await db.from('competition_clubs').select('clubs(name)').eq('competition_id', competitionId);
+    return [for (final r in rows) ((r['clubs'] as Map?)?['name'] as String?) ?? ''].where((n) => n.isNotEmpty).toList();
   }
 
   static Future<Map<String, dynamic>> competitionSettings(String competitionId) async {

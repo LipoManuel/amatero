@@ -60,8 +60,13 @@ class _CompetitionPageState extends State<CompetitionPage> {
         if (widget.view == CompetitionView.standings) {
           final table = await Repo.standings(_compId!);
           final zones = TableZones.fromSettings(await Repo.competitionSettings(_compId!));
+          final matches = await Repo.matches(_compId!);
+          // Όλοι οι συμμετέχοντες, και όσοι δεν έχουν παίξει ακόμα, με μηδέν.
+          final names = {...await Repo.participants(_compId!), for (final m in matches.where((m) => m.matchday < semiMatchday)) ...[m.home, m.away]};
+          final have = {for (final r in table) r.club};
+          table.addAll([for (final n in names) if (!have.contains(n)) StandingRow.empty(n)]);
           final results = [
-            for (final m in await Repo.matches(_compId!))
+            for (final m in matches)
               if (m.finished && m.matchday < semiMatchday && m.homeScore != null && m.awayScore != null)
                 (m.home, m.away, m.homeScore!, m.awayScore!),
           ];
@@ -271,7 +276,7 @@ class _StandingsTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (rows.isEmpty) return const Text('Η βαθμολογία θα εμφανιστεί μετά τον πρώτο τελικό αγώνα.');
+    if (rows.isEmpty) return const Text('Η βαθμολογία θα εμφανιστεί μόλις μπουν ομάδες στη διοργάνωση.');
     const head = TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted);
     const cell = TextStyle(fontSize: 14, color: Color(0xFF33413B), fontFeatures: [FontFeature.tabularFigures()]);
     final cols = ['Αγ', 'Ν', 'Ι', 'Η', if (full) 'Γκολ', '+/−', 'Β'];
