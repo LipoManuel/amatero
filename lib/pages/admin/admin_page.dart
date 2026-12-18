@@ -251,6 +251,28 @@ class _UserCard extends StatelessWidget {
             Text('${p.email}${p.phone?.isNotEmpty == true ? ' · ${p.phone}' : ''}', style: const TextStyle(color: AppColors.muted)),
             const SizedBox(height: 6),
             Text(details, style: const TextStyle(fontSize: 13)),
+            if (p.clubRequest != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFF1F5F3), borderRadius: BorderRadius.circular(8)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Σωματείο: ${p.clubRequest!['club_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      if (p.clubRequest!['founded_year'] != null) 'Ίδρυση ${p.clubRequest!['founded_year']}',
+                      p.clubRequest!['city'],
+                      p.clubRequest!['home_ground'],
+                      p.clubRequest!['colors'],
+                      p.clubRequest!['club_email'],
+                      p.clubRequest!['club_phone'],
+                    ].whereType<String>().where((e) => e.isNotEmpty).join(' · '),
+                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                  ),
+                ]),
+              ),
+            ],
             if (p.unionRequest != null) ...[
               const SizedBox(height: 10),
               Container(
@@ -279,7 +301,9 @@ class _UserCard extends StatelessWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
                   onPressed: () => onSet(p, 'approved'),
-                  child: Text(p.unionRequest != null && p.unionRequest!['union_id'] == null ? 'Έγκριση και δημιουργία Ένωσης' : 'Έγκριση'),
+                  child: Text(p.unionRequest != null && p.unionRequest!['union_id'] == null
+                      ? 'Έγκριση και δημιουργία Ένωσης'
+                      : (p.clubRequest != null && p.clubRequest!['club_id'] == null ? 'Έγκριση και δημιουργία σωματείου' : 'Έγκριση')),
                 ),
               if (p.status != 'rejected')
                 OutlinedButton(

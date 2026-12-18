@@ -69,6 +69,7 @@ class Profile {
         status = j['status'] as String,
         unionName = (j['unions'] as Map?)?['name'] as String?,
         unionRequest = _one(j['union_requests']),
+        clubRequest = _one(j['club_requests']),
         unionId = j['union_id'] as String?,
         organization = j['organization'] as String?,
         licenseNo = j['license_no'] as String?,
@@ -77,6 +78,7 @@ class Profile {
   final String? fullName, position, phone, unionName, unionId, organization, licenseNo;
   final DateTime createdAt;
   final Map<String, dynamic>? unionRequest;
+  final Map<String, dynamic>? clubRequest;
 }
 
 Map<String, dynamic>? _one(dynamic v) => v is List ? (v.isEmpty ? null : v.first as Map<String, dynamic>) : v as Map<String, dynamic>?;
@@ -166,12 +168,12 @@ class Repo {
   static Future<Profile?> myProfile() async {
     final uid = db.auth.currentUser?.id;
     if (uid == null) return null;
-    final r = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name), union_requests(*)').eq('id', uid).maybeSingle();
+    final r = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name), union_requests(*), club_requests(*)').eq('id', uid).maybeSingle();
     return r == null ? null : Profile.fromJson(r);
   }
 
   static Future<List<Profile>> profiles() async {
-    final rows = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name), union_requests(*)').order('created_at', ascending: false);
+    final rows = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name), union_requests(*), club_requests(*)').order('created_at', ascending: false);
     return [for (final r in rows) Profile.fromJson(r)];
   }
 
