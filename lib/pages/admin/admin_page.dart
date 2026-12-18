@@ -122,9 +122,10 @@ class _AdminPageState extends State<AdminPage> {
             canDelete: true,
           ),
           const _Users(
-            title: 'Όλοι οι χρήστες',
+            title: 'Χρήστες',
             sections: [('', null)],
             pendingOnly: false,
+            directory: true,
             approveRoles: {'eps_admin', 'scout', 'agent'},
             canDelete: true,
           ),
@@ -192,6 +193,7 @@ class _Users extends StatefulWidget {
     required this.approveRoles,
     this.manageRoles,
     this.canDelete = false,
+    this.directory = false,
   });
   final String title;
   final List<(String, Set<String>?)> sections;
@@ -201,12 +203,163 @@ class _Users extends StatefulWidget {
   /// Ρόλοι που μπορεί να ενεργοποιεί/απενεργοποιεί. `null` σημαίνει όλοι εκτός Super Admin.
   final Set<String>? manageRoles;
   final bool canDelete;
+  /// Κατάλογος με κατηγορίες, αναζήτηση και φίλτρα (Super Admin).
+  final bool directory;
   @override
   State<_Users> createState() => _UsersState();
 }
 
 class _UsersState extends State<_Users> {
   late Future<List<Profile>> _future = Repo.profiles();
+
+  // Κατάλογος: κατηγορία, αναζήτηση, φίλτρα.
+  static const _categories = [
+    ('Admin', 'super_admin', Icons.shield_outlined),
+    ('Πρόεδροι ΕΠΣ', 'eps_admin', Icons.account_balance_outlined),
+    ('Πρόεδροι σωματείων', 'club_admin', Icons.groups_outlined),
+    ('Διαιτητές', 'referee', Icons.sports_outlined),
+    ('Ποδοσφαιριστές', 'player', Icons.sports_soccer_outlined),
+    ('Scouts', 'scout', Icons.search_outlined),
+    ('Μάνατζερ', 'agent', Icons.handshake_outlined),
+  ];
+  String _cat = 'eps_admin';
+  final _search = TextEditingController();
+  String? _fUnion, _fRegion, _fCity, _fStatus;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool _matches(Profile p) {
+    final q = _norm(_search.text.trim());
+    if (q.isNotEmpty) {
+      final hay = _norm([
+        p.fullName, p.email, p.phone, p.unionName, p.clubName, p.clubRequest?['club_name'], p.unionRequest?['union_name'],
+        p.city, p.organization, p.licenseNo, p.position,
+      ].whereType<String>().join(' '));
+      if (!q.split(RegExp(r'\s+')).every(hay.contains)) return false;
+    }
+    if (_fUnion != null && p.unionName != _fUnion) return false;
+    if (_fRegion != null && p.region != _fRegion) return false;
+    if (_fCity != null && p.city != _fCity) return false;
+    if (_fStatus != null && p.status != _fStatus) return false;
+    return true;
+  }
+
+  /// Πεζά και χωρίς τόνους, για αναζήτηση.
+  static String _norm(String s) {
+    const from = 'άέήίόύώϊϋΐΰς';
+    const to = 'αεηιουωιυιυσ';
+    final b = StringBuffer();
+    for (final ch in s.toLowerCase().split('')) {
+      final i = from.indexOf(ch);
+      b.write(i >= 0 ? to[i] : ch);
+    }
+    return b.toString();
+  }
+
+  Widget _dropdown(String label, String? value, Iterable<String?> options, ValueChanged<String?> onChanged,
+      {Map<String, String> labels = const {}}) {
+    final items = options.whereType<String>().toSet().toList()..sort();
+    return SizedBox(
+      width: 200,
+      child: DropdownButtonFormField<String?>(
+        key: ValueKey('$label|$value|${items.length}'),
+        initialValue: items.contains(value) ? value : null,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder()),
+        items: [
+          const DropdownMenuItem<String?>(value: null, child: Text('Όλες/Όλοι')),
+          for (final o in items) DropdownMenuItem<String?>(value: o, child: Text(labels[o] ?? o, overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  Widget _directory(List<Profile> all) {
+    final inCat = all.where((p) => p.role == _cat).toList();
+    final list = inCat.where(_matches).toList()
+      ..sort((a, b) => (a.fullName ?? a.email).compareTo(b.fullName ?? b.email));
+    final hasUnion = {'eps_admin', 'club_admin', 'referee'}.contains(_cat);
+    final hasCity = {'eps_admin', 'club_admin'}.contains(_cat);
+    final anyFilter = _search.text.isNotEmpty || _fUnion != null || _fRegion != null || _fCity != null || _fStatus != null;
+    return _page([
+      Text(widget.title, style: display(26, weight: FontWeight.w700)),
+      const SizedBox(height: 16),
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        for (final (label, role, icon) in _categories)
+          _CategoryCard(
+            label: label,
+            icon: icon,
+            count: all.where((p) => p.role == role).length,
+            selected: _cat == role,
+            onTap: () => setState(() {
+              _cat = role;
+              _fCity = null;
+            }),
+          ),
+      ]),
+      const SizedBox(height: 20),
+      AppCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Αναζήτηση με όνομα, email, τηλέφωνο, σωματείο...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_search.clear)),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (hasUnion) _dropdown('ΕΠΣ', _fUnion, all.map((p) => p.unionName), (v) => setState(() => _fUnion = v)),
+            if (hasUnion) _dropdown('Περιοχή', _fRegion, all.map((p) => p.region), (v) => setState(() => _fRegion = v)),
+            if (hasCity)
+              _dropdown('Πόλη / χωριό', _fCity, inCat.where((p) => _fUnion == null || p.unionName == _fUnion).map((p) => p.city),
+                  (v) => setState(() => _fCity = v)),
+            _dropdown('Κατάσταση', _fStatus, _UserCard.statusLabels.keys, (v) => setState(() => _fStatus = v),
+                labels: _UserCard.statusLabels),
+            if (anyFilter)
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _search.clear();
+                  _fUnion = _fRegion = _fCity = _fStatus = null;
+                }),
+                icon: const Icon(Icons.filter_alt_off_outlined),
+                label: const Text('Καθαρισμός'),
+              ),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      Text('${list.length} ${list.length == 1 ? 'χρήστης' : 'χρήστες'}', style: const TextStyle(color: AppColors.muted)),
+      const SizedBox(height: 10),
+      if (list.isEmpty)
+        Text(
+          _cat == 'player'
+              ? 'Η εγγραφή ποδοσφαιριστών δεν υπάρχει ακόμα.'
+              : (inCat.isEmpty ? 'Δεν υπάρχουν χρήστες σε αυτή την κατηγορία.' : 'Κανένα αποτέλεσμα με αυτά τα φίλτρα.'),
+          style: const TextStyle(color: AppColors.muted),
+        ),
+      for (final p in list)
+        _UserCard(
+          p: p,
+          onSet: _set,
+          onDelete: widget.canDelete && p.role != 'super_admin' ? _delete : null,
+          canApprove: widget.approveRoles.contains(p.role),
+          canManage: p.role != 'super_admin' && (widget.manageRoles == null || widget.manageRoles!.contains(p.role)),
+        ),
+    ]);
+  }
 
   Future<void> _set(Profile p, String status) async {
     try {
@@ -295,6 +448,7 @@ class _UsersState extends State<_Users> {
           if (snap.hasError) return Center(child: Text('Δεν φόρτωσαν οι χρήστες.', style: TextStyle(color: Colors.red.shade700)));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final all = snap.data!.where((p) => p.role != 'super_admin' || !widget.pendingOnly).toList();
+          if (widget.directory) return _directory(all);
           return _page([
             Text(widget.title, style: display(26, weight: FontWeight.w700)),
             const SizedBox(height: 8),
@@ -390,6 +544,7 @@ class _UserCard extends StatelessWidget {
     final details = [
       roleLabels[p.role],
       p.unionName,
+      if (p.clubName != null) p.clubName,
       if (p.organization?.isNotEmpty == true) p.organization,
       if (p.licenseNo?.isNotEmpty == true) 'Άδεια: ${p.licenseNo}',
       if (p.position?.isNotEmpty == true) p.position,
@@ -690,5 +845,39 @@ class _MembersState extends State<_Members> {
               ),
             ),
         ]),
+      );
+}
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({required this.label, required this.icon, required this.count, required this.selected, required this.onTap});
+  final String label;
+  final IconData icon;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? AppColors.brand : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            width: 150,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: selected ? AppColors.brand : AppColors.line),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(icon, size: 22, color: selected ? AppColors.accent : AppColors.brand),
+              const SizedBox(height: 10),
+              Text('$count', style: display(24, weight: FontWeight.w700, color: selected ? Colors.white : AppColors.ink)),
+              Text(label,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? const Color(0xD9FFFFFF) : AppColors.muted)),
+            ]),
+          ),
+        ),
       );
 }

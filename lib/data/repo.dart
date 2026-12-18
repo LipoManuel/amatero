@@ -68,6 +68,10 @@ class Profile {
         role = j['role'] as String,
         status = j['status'] as String,
         unionName = (j['unions'] as Map?)?['name'] as String?,
+        unionCity = (j['unions'] as Map?)?['city'] as String?,
+        unionRegion = (j['unions'] as Map?)?['region'] as String?,
+        clubName = (j['clubs'] as Map?)?['name'] as String?,
+        clubCity = (j['clubs'] as Map?)?['city'] as String?,
         unionRequest = _one(j['union_requests']),
         clubRequest = _one(j['club_requests']),
         unionId = j['union_id'] as String?,
@@ -76,6 +80,16 @@ class Profile {
         createdAt = DateTime.parse(j['created_at'] as String).toLocal();
   final String id, email, role, status;
   final String? fullName, position, phone, unionName, unionId, organization, licenseNo;
+  final String? unionCity, unionRegion, clubName, clubCity;
+
+  /// Πόλη για φίλτρα: του σωματείου για σωματεία, της Ένωσης για Ενώσεις.
+  String? get city => switch (role) {
+        'club_admin' => clubCity ?? clubRequest?['city'] as String?,
+        'eps_admin' => unionCity ?? unionRequest?['city'] as String?,
+        _ => null,
+      };
+
+  String? get region => unionRegion ?? unionRequest?['region'] as String?;
   final DateTime createdAt;
   final Map<String, dynamic>? unionRequest;
   final Map<String, dynamic>? clubRequest;
@@ -168,7 +182,7 @@ class Repo {
   static Future<Profile?> myProfile() async {
     final uid = db.auth.currentUser?.id;
     if (uid == null) return null;
-    final r = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name), union_requests(*), club_requests(*)').eq('id', uid).maybeSingle();
+    final r = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name, city, region), clubs!profiles_club_id_fkey(name, city), union_requests(*), club_requests(*)').eq('id', uid).maybeSingle();
     return r == null ? null : Profile.fromJson(r);
   }
 
