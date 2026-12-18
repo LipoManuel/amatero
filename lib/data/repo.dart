@@ -131,6 +131,43 @@ const roleLabels = {
   'agent': 'Μάνατζερ',
 };
 
+/// Σεζόν όπως τη διαχειρίζεται η Ένωση.
+class SeasonInfo {
+  SeasonInfo.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        isCurrent = j['is_current'] as bool,
+        regulations = j['regulations'] as String?;
+  final String id, name;
+  final bool isCurrent;
+  final String? regulations;
+}
+
+/// Πρωτάθλημα ή κύπελλο, με τις ομάδες που συμμετέχουν.
+class CompetitionInfo {
+  CompetitionInfo.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        category = j['category'] as String?,
+        kind = j['kind'] as String,
+        sortOrder = j['sort_order'] as int,
+        clubIds = {for (final r in (j['competition_clubs'] as List? ?? const [])) (r as Map)['club_id'] as String};
+  final String id, name, kind;
+  final String? category;
+  final int sortOrder;
+  final Set<String> clubIds;
+  bool get isCup => kind == 'cup';
+}
+
+class ClubLite {
+  ClubLite.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        city = j['city'] as String?;
+  final String id, name;
+  final String? city;
+}
+
 class Repo {
   static Future<List<Union>> unions() async {
     final rows = await db.from('unions').select('id,name').order('name');
@@ -229,4 +266,53 @@ class Repo {
       });
 
   static Future<void> deleteMember(String id) => db.from('union_members').delete().eq('id', id);
+
+  // ---- Διοργανώσεις Ένωσης ----
+
+  static Future<List<SeasonInfo>> seasonInfos(String unionId) async {
+    final rows = await db.from('seasons').select('id, name, is_current, regulations').eq('union_id', unionId).order('name', ascending: false);
+    return [for (final r in rows) SeasonInfo.fromJson(r)];
+  }
+
+  static Future<String> createSeason(String unionId, String name, {required bool isCurrent}) async {
+    final r = await db.from('seasons').insert({'union_id': unionId, 'name': name, 'is_current': isCurrent}).select('id').single();
+    return r['id'] as String;
+  }
+
+  static Future<void> updateSeason(String id, Map<String, dynamic> values) => db.from('seasons').update(values).eq('id', id);
+
+  static Future<void> deleteSeason(String id) => db.from('seasons').delete().eq('id', id);
+
+  static Future<List<CompetitionInfo>> competitionInfos(String seasonId) async {
+    final rows = await db
+        .from('competitions')
+        .select('id, name, category, kind, sort_order, competition_clubs(club_id)')
+        .eq('season_id', seasonId)
+        .order('sort_order')
+        .order('name');
+    return [for (final r in rows) CompetitionInfo.fromJson(r)];
+  }
+
+  static Future<String> createCompetition(String seasonId, {required String name, required String kind, String? category, int sortOrder = 0}) async {
+    final r = await db
+        .from('competitions')
+        .insert({'season_id': seasonId, 'name': name, 'kind': kind, 'category': category, 'sort_order': sortOrder})
+        .select('id')
+        .single();
+    return r['id'] as String;
+  }
+
+  static Future<void> deleteCompetition(String id) => db.from('competitions').delete().eq('id', id);
+
+  static Future<List<ClubLite>> unionClubs(String unionId) async {
+    final rows = await db.from('clubs').select('id, name, city').eq('union_id', unionId).order('name');
+    return [for (final r in rows) ClubLite.fromJson(r)];
+  }
+
+  static Future<void> setCompetitionClubs(String competitionId, Set<String> clubIds) async {
+    await db.from('competition_clubs').delete().eq('competition_id', competitionId);
+    if (clubIds.isNotEmpty) {
+      await db.from('competition_clubs').insert([for (final c in clubIds) {'competition_id': competitionId, 'club_id': c}]);
+    }
+  }
 }

@@ -6,6 +6,7 @@ import '../../data/repo.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../auth_layout.dart';
+import 'competitions_tab.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
@@ -647,7 +648,7 @@ class _UnionDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           backgroundColor: AppColors.ground,
           appBar: AppBar(
@@ -683,11 +684,12 @@ class _UnionDashboard extends StatelessWidget {
               labelColor: Colors.white,
               unselectedLabelColor: Color(0xB3FFFFFF),
               indicatorColor: AppColors.accent,
-              tabs: [Tab(text: 'Μέλη Ένωσης'), Tab(text: 'Αιτήσεις'), Tab(text: 'Σωματεία'), Tab(text: 'Διαιτητές')],
+              tabs: [Tab(text: 'Μέλη Ένωσης'), Tab(text: 'Διοργανώσεις'), Tab(text: 'Αιτήσεις'), Tab(text: 'Σωματεία'), Tab(text: 'Διαιτητές')],
             ),
           ),
           body: TabBarView(children: [
             _Members(unionId: me.unionId!),
+            CompetitionsTab(unionId: me.unionId!),
             const _Users(
               title: 'Αιτήσεις',
               sections: [
