@@ -194,6 +194,7 @@ class _Users extends StatefulWidget {
     this.manageRoles,
     this.canDelete = false,
     this.directory = false,
+    this.searchable = false,
   });
   final String title;
   final List<(String, Set<String>?)> sections;
@@ -205,6 +206,8 @@ class _Users extends StatefulWidget {
   final bool canDelete;
   /// Κατάλογος με κατηγορίες, αναζήτηση και φίλτρα (Super Admin).
   final bool directory;
+  /// Μπάρα αναζήτησης και φίλτρα πάνω από τη λίστα.
+  final bool searchable;
   @override
   State<_Users> createState() => _UsersState();
 }
@@ -248,6 +251,8 @@ class _UsersState extends State<_Users> {
     return true;
   }
 
+  static String _sortKey(Profile p) => _norm(p.clubName ?? p.fullName ?? p.email);
+
   /// Πεζά και χωρίς τόνους, για αναζήτηση.
   static String _norm(String s) {
     const from = 'άέήίόύώϊϋΐΰς';
@@ -279,31 +284,9 @@ class _UsersState extends State<_Users> {
     );
   }
 
-  Widget _directory(List<Profile> all) {
-    final inCat = all.where((p) => p.role == _cat).toList();
-    final list = inCat.where(_matches).toList()
-      ..sort((a, b) => (a.fullName ?? a.email).compareTo(b.fullName ?? b.email));
-    final hasUnion = {'eps_admin', 'club_admin', 'referee'}.contains(_cat);
-    final hasCity = {'eps_admin', 'club_admin'}.contains(_cat);
+  Widget _filters(List<Profile> all, List<Profile> inCat, {required bool hasUnion, required bool hasCity}) {
     final anyFilter = _search.text.isNotEmpty || _fUnion != null || _fRegion != null || _fCity != null || _fStatus != null;
-    return _page([
-      Text(widget.title, style: display(26, weight: FontWeight.w700)),
-      const SizedBox(height: 16),
-      Wrap(spacing: 10, runSpacing: 10, children: [
-        for (final (label, role, icon) in _categories)
-          _CategoryCard(
-            label: label,
-            icon: icon,
-            count: all.where((p) => p.role == role).length,
-            selected: _cat == role,
-            onTap: () => setState(() {
-              _cat = role;
-              _fCity = null;
-            }),
-          ),
-      ]),
-      const SizedBox(height: 20),
-      AppCard(
+    return AppCard(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(
@@ -339,7 +322,33 @@ class _UsersState extends State<_Users> {
               ),
           ]),
         ]),
-      ),
+      );
+  }
+
+  Widget _directory(List<Profile> all) {
+    final inCat = all.where((p) => p.role == _cat).toList();
+    final list = inCat.where(_matches).toList()
+      ..sort((a, b) => _sortKey(a).compareTo(_sortKey(b)));
+    final hasUnion = {'eps_admin', 'club_admin', 'referee'}.contains(_cat);
+    final hasCity = {'eps_admin', 'club_admin'}.contains(_cat);
+    return _page([
+      Text(widget.title, style: display(26, weight: FontWeight.w700)),
+      const SizedBox(height: 16),
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        for (final (label, role, icon) in _categories)
+          _CategoryCard(
+            label: label,
+            icon: icon,
+            count: all.where((p) => p.role == role).length,
+            selected: _cat == role,
+            onTap: () => setState(() {
+              _cat = role;
+              _fCity = null;
+            }),
+          ),
+      ]),
+      const SizedBox(height: 20),
+      _filters(all, inCat, hasUnion: hasUnion, hasCity: hasCity),
       const SizedBox(height: 16),
       Text('${list.length} ${list.length == 1 ? 'χρήστης' : 'χρήστες'}', style: const TextStyle(color: AppColors.muted)),
       const SizedBox(height: 10),
@@ -449,9 +458,16 @@ class _UsersState extends State<_Users> {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final all = snap.data!.where((p) => p.role != 'super_admin' || !widget.pendingOnly).toList();
           if (widget.directory) return _directory(all);
+          final searchRoles = widget.sections.expand((e) => e.$2 ?? const <String>{}).toSet();
+          final inScope = all.where((p) => searchRoles.contains(p.role)).toList();
           return _page([
             Text(widget.title, style: display(26, weight: FontWeight.w700)),
             const SizedBox(height: 8),
+            if (widget.searchable) ...[
+              const SizedBox(height: 8),
+              _filters(all, inScope, hasUnion: false, hasCity: searchRoles.contains('club_admin')),
+              const SizedBox(height: 12),
+            ],
             for (final (label, roles) in widget.sections) ...[
               if (label.isNotEmpty) ...[
                 const SizedBox(height: 16),
@@ -460,11 +476,20 @@ class _UsersState extends State<_Users> {
               ] else
                 const SizedBox(height: 8),
               ...() {
-                final list = all.where((p) => (roles == null || roles.contains(p.role)) && (!widget.pendingOnly || p.status == 'pending')).toList();
+                final list = all
+                    .where((p) => (roles == null || roles.contains(p.role)) && (!widget.pendingOnly || p.status == 'pending'))
+                    .where((p) => !widget.searchable || _matches(p))
+                    .toList();
+                if (widget.searchable) list.sort((a, b) => _sortKey(a).compareTo(_sortKey(b)));
                 if (list.isEmpty) {
                   return [Text(widget.pendingOnly ? 'Δεν υπάρχουν αιτήσεις σε αναμονή.' : 'Δεν υπάρχουν χρήστες.', style: const TextStyle(color: AppColors.muted))];
                 }
                 return [
+                  if (widget.searchable)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text('${list.length} από ${inScope.length}', style: const TextStyle(color: AppColors.muted)),
+                    ),
                   for (final p in list)
                     _UserCard(
                       p: p,
@@ -622,7 +647,7 @@ class _UnionDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 3,
+        length: 4,
         child: Scaffold(
           backgroundColor: AppColors.ground,
           appBar: AppBar(
@@ -658,7 +683,7 @@ class _UnionDashboard extends StatelessWidget {
               labelColor: Colors.white,
               unselectedLabelColor: Color(0xB3FFFFFF),
               indicatorColor: AppColors.accent,
-              tabs: [Tab(text: 'Μέλη Ένωσης'), Tab(text: 'Αιτήσεις'), Tab(text: 'Σωματεία & Διαιτητές')],
+              tabs: [Tab(text: 'Μέλη Ένωσης'), Tab(text: 'Αιτήσεις'), Tab(text: 'Σωματεία'), Tab(text: 'Διαιτητές')],
             ),
           ),
           body: TabBarView(children: [
@@ -674,9 +699,18 @@ class _UnionDashboard extends StatelessWidget {
               manageRoles: {'club_admin', 'referee'},
             ),
             const _Users(
-              title: 'Σωματεία & Διαιτητές',
-              sections: [('Σωματεία', {'club_admin'}), ('Διαιτητές', {'referee'})],
+              title: 'Σωματεία',
+              sections: [('', {'club_admin'})],
               pendingOnly: false,
+              searchable: true,
+              approveRoles: {'club_admin', 'referee'},
+              manageRoles: {'club_admin', 'referee'},
+            ),
+            const _Users(
+              title: 'Διαιτητές',
+              sections: [('', {'referee'})],
+              pendingOnly: false,
+              searchable: true,
               approveRoles: {'club_admin', 'referee'},
               manageRoles: {'club_admin', 'referee'},
             ),
