@@ -85,7 +85,7 @@ class PlayerNextView extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.backpack_outlined, color: AppColors.blue),
+                Icon(Icons.backpack_outlined, color: AppColors.blue),
                 const SizedBox(width: 10),
                 Expanded(child: Text(session.bringNotes!)),
               ],
@@ -123,7 +123,7 @@ class _HeroCard extends StatelessWidget {
       key: const Key('nextSessionHero'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [AppColors.blueDark, AppColors.blue],

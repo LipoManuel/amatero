@@ -180,7 +180,7 @@ class CountdownChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.schedule_rounded, size: 14, color: AppColors.red),
+          Icon(Icons.schedule_rounded, size: 14, color: AppColors.red),
           const SizedBox(width: 4),
           Text(
             context.l10n.countdownDays(days < 0 ? 0 : days),

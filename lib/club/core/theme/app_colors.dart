@@ -1,16 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Club colours (royal blue, red, white) and the shared UI palette.
+import '../club_context.dart';
+
+export '../club_context.dart' show ClubPalette;
+
+/// Club colours (from the club's colours in Amatero) and the shared UI
+/// palette. [blue] and [red] keep their old names but follow the club.
 abstract final class AppColors {
-  /// Royal blue of the crest ring. White text always sits on top of it.
-  static const blue = Color(0xFF0020D8);
+  /// The club's main colour (from its colours in Amatero). White text
+  /// always sits on top of it.
+  static Color get blue => ClubPalette.current.primary;
 
-  /// Darker blue for headers and pressed states.
-  static const blueDark = Color(0xFF00137F);
+  /// Darker shade for headers and pressed states.
+  static Color get blueDark => ClubPalette.current.primaryDark;
 
-  /// Red of the crest star. Used for highlights and badges, never for small
-  /// text on blue.
-  static const red = Color(0xFFE00000);
+  /// The club's second colour, for highlights and badges. Never used for
+  /// small text on [blue].
+  static Color get red => ClubPalette.current.accent;
 
   static const white = Color(0xFFFFFFFF);
   static const background = Color(0xFFF4F6F9);

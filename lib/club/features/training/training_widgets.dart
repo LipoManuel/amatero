@@ -277,7 +277,7 @@ class _ResponseIcon extends StatelessWidget {
       ),
       RsvpResponse.late => Tooltip(
         message: l.rsvpLate,
-        child: const Icon(Icons.schedule_rounded, color: AppColors.blue),
+        child: Icon(Icons.schedule_rounded, color: AppColors.blue),
       ),
       RsvpResponse.none => const Icon(
         Icons.help_outline_rounded,

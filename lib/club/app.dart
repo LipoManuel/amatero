@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/club_context.dart';
 import 'core/config/config_missing_screen.dart';
 import 'core/config/env.dart';
 import 'core/locale/locale_provider.dart';
@@ -19,6 +20,18 @@ class ClubApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The colours follow the member's club: rebuild everything when the
+    // club changes (sign-in, sign-out).
+    return ValueListenableBuilder<ClubInfo?>(
+      valueListenable: currentClub,
+      builder: (context, club, _) => KeyedSubtree(
+        key: ValueKey(club?.id),
+        child: _app(context, ref),
+      ),
+    );
+  }
+
+  Widget _app(BuildContext context, WidgetRef ref) {
     final theme = AppTheme.light(useGoogleFonts: useGoogleFonts);
     final locale = ref.watch(localeProvider);
     String title(BuildContext context) => AppLocalizations.of(context).appTitle;

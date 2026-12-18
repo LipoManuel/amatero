@@ -259,7 +259,7 @@ class _ItemCard extends StatelessWidget {
         shape: const Border(),
         leading: CircleAvatar(
           backgroundColor: AppColors.blue.withValues(alpha: 0.1),
-          child: const Icon(Icons.checkroom_rounded, color: AppColors.blue),
+          child: Icon(Icons.checkroom_rounded, color: AppColors.blue),
         ),
         title: Text(
           item.name,

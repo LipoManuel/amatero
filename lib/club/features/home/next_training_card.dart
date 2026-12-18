@@ -44,7 +44,7 @@ class NextTrainingCard extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.directions_run_rounded,
                         color: AppColors.blue,
                         size: 20,

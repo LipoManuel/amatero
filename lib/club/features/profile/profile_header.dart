@@ -23,7 +23,7 @@ class ProfileHeader extends StatelessWidget {
     final position = member.position;
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,

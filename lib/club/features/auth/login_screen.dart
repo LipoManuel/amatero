@@ -44,7 +44,7 @@ class _LoginHeader extends StatelessWidget {
     final l = context.l10n;
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,

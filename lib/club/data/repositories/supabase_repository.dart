@@ -44,7 +44,10 @@ class SupabaseRepository implements Backend {
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _auth.signOut();
+    currentClub.value = null;
+  }
 
   @override
   Future<Member?> currentMember() async {
@@ -105,7 +108,7 @@ class SupabaseRepository implements Backend {
     if (currentClub.value?.id == clubId) return;
     final club = await _client
         .from('clubs')
-        .select('id, name, short_name, union_id, home_ground')
+        .select('id, name, short_name, union_id, home_ground, colors')
         .eq('id', clubId)
         .single();
     currentClub.value = ClubInfo(
@@ -114,6 +117,7 @@ class SupabaseRepository implements Backend {
       shortName: club['short_name'] as String?,
       unionId: club['union_id'] as String,
       homeGround: club['home_ground'] as String?,
+      colors: club['colors'] as String?,
     );
   }
 

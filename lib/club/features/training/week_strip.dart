@@ -51,11 +51,11 @@ class WeekStrip extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const _Dot(color: AppColors.blue),
+                _Dot(color: AppColors.blue),
                 const SizedBox(width: 4),
                 Text(l.legendTraining, style: context.text.bodySmall),
                 const SizedBox(width: 16),
-                const _Dot(color: AppColors.red),
+                _Dot(color: AppColors.red),
                 const SizedBox(width: 4),
                 Text(l.legendMatch, style: context.text.bodySmall),
               ],
@@ -112,9 +112,9 @@ class _DayCell extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (hasTraining) const _Dot(color: AppColors.blue),
+              if (hasTraining) _Dot(color: AppColors.blue),
               if (hasTraining && hasMatch) const SizedBox(width: 3),
-              if (hasMatch) const _Dot(color: AppColors.red),
+              if (hasMatch) _Dot(color: AppColors.red),
             ],
           ),
         ),
