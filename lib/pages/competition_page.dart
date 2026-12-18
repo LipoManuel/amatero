@@ -216,6 +216,8 @@ class _ResultCard extends StatelessWidget {
         Row(children: [
           const Text('ΤΕΛΙΚΟ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: Color(0xFF33413B))),
           const Spacer(),
+          if (m.htHome != null && m.htAway != null)
+            Text('Ημ. ${m.htHome} – ${m.htAway}   ', style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600)),
           Text(m.venue ?? '', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
         const SizedBox(height: 8),
@@ -264,6 +266,16 @@ class _FixtureCard extends StatelessWidget {
               ]),
             ]),
           ),
+          if (m.atHalftime)
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: zoneColors['barrage'], borderRadius: BorderRadius.circular(6)),
+                child: const Text('ΗΜΙΧΡΟΝΟ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5)),
+              ),
+              const SizedBox(height: 6),
+              Text('${m.htHome} – ${m.htAway}', style: display(20, weight: FontWeight.w700)),
+            ]),
         ]),
       );
 }

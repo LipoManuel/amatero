@@ -53,6 +53,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   void initState() {
     super.initState();
     _load();
+    _ensureRefs();
   }
 
   @override
@@ -1121,20 +1122,174 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     ];
   }
 
+  List<(String, String)>? _refs;
+
+  String _refName(String? id) => id == null ? 'Χωρίς διαιτητή' : (_refs?.where((r) => r.$1 == id).firstOrNull?.$2 ?? 'Διαιτητής');
+
+  String _matchMeta(AdminMatch m) {
+    final parts = <String>[
+      if (m.kickoff != null) '${dayLabel(m.kickoff!)} ${hhmm(m.kickoff!)}',
+      if (m.venue != null && m.venue!.isNotEmpty) m.venue!,
+      _refName(m.refereeId),
+      switch (m.reportStatus) { 'final' => 'Φύλλο αγώνα: τελικό', 'halftime' => 'Φύλλο αγώνα: ημίχρονο', _ => m.finished ? 'Αποτέλεσμα από Ένωση' : 'Φύλλο αγώνα: εκκρεμεί' },
+    ];
+    return parts.join(' · ');
+  }
+
+  Future<void> _ensureRefs() async {
+    if (_refs != null) return;
+    try {
+      final r = await Repo.unionReferees(widget.unionId);
+      if (mounted) setState(() => _refs = r);
+    } catch (_) {}
+  }
+
+  /// Η Ένωση ορίζει ημέρα/ώρα, γήπεδο και διαιτητή. Το σκορ το βάζει ο διαιτητής από το φύλλο αγώνα·
+  /// η Ένωση μπορεί μόνο να το διορθώσει ή να ξανανοίξει το φύλλο.
+  Future<void> _editMatch(AdminMatch m) async {
+    await _ensureRefs();
+    if (!mounted) return;
+    DateTime? kickoff = m.kickoff;
+    String? refId = m.refereeId;
+    final venue = TextEditingController(text: m.venue ?? '');
+    final hs = TextEditingController(text: m.homeScore?.toString() ?? '');
+    final as_ = TextEditingController(text: m.awayScore?.toString() ?? '');
+    var correct = false;
+    var reopen = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('${m.home} - ${m.away}'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                OutlinedButton.icon(
+                  style: _compact,
+                  icon: const Icon(Icons.event_outlined),
+                  label: Text(kickoff == null ? 'Ορισμός ημέρας και ώρας' : '${dayLabel(kickoff!)} ${hhmm(kickoff!)}'),
+                  onPressed: () async {
+                    final base = kickoff ?? DateTime.now();
+                    final d = await showDatePicker(
+                        context: ctx, initialDate: base, firstDate: DateTime(2020), lastDate: DateTime(2035));
+                    if (d == null || !ctx.mounted) return;
+                    final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(base.hour == 0 ? DateTime(2000, 1, 1, 16) : base));
+                    if (t == null) return;
+                    setD(() => kickoff = DateTime(d.year, d.month, d.day, t.hour, t.minute));
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(controller: venue, decoration: const InputDecoration(labelText: 'Γήπεδο')),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  key: ValueKey('ref-$refId'),
+                  initialValue: refId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Διαιτητής'),
+                  items: [
+                    const DropdownMenuItem<String?>(value: null, child: Text('Χωρίς διαιτητή')),
+                    for (final r in _refs ?? <(String, String)>[]) DropdownMenuItem<String?>(value: r.$1, child: Text(r.$2)),
+                  ],
+                  onChanged: m.reportStatus == 'none' ? (v) => setD(() => refId = v) : null,
+                ),
+                if (m.reportStatus != 'none')
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text('Ο διαιτητής έχει ήδη ανοίξει το φύλλο αγώνα και δεν αλλάζει.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ),
+                const SizedBox(height: 16),
+                Text(
+                    m.reportStatus == 'final'
+                        ? 'Αποτέλεσμα από φύλλο αγώνα: ${m.homeScore} - ${m.awayScore} (ημ. ${m.htHome ?? '-'} - ${m.htAway ?? '-'})'
+                        : m.reportStatus == 'halftime'
+                            ? 'Ημίχρονο από φύλλο αγώνα: ${m.htHome} - ${m.htAway}'
+                            : 'Το αποτέλεσμα θα το συμπληρώσει ο διαιτητής στο φύλλο αγώνα.',
+                    style: const TextStyle(fontSize: 13)),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: correct,
+                  onChanged: (v) => setD(() => correct = v ?? false),
+                  title: const Text('Διόρθωση αποτελέσματος από την Ένωση'),
+                ),
+                if (correct)
+                  Row(children: [
+                    Expanded(child: TextField(controller: hs, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: m.home))),
+                    const SizedBox(width: 12),
+                    Expanded(child: TextField(controller: as_, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: m.away))),
+                  ]),
+                if (m.reportStatus != 'none')
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: reopen,
+                    onChanged: (v) => setD(() => reopen = v ?? false),
+                    title: const Text('Επαναφορά φύλλου αγώνα'),
+                    subtitle: const Text('Σβήνει σκορ και φύλλο ώστε ο διαιτητής να το συμπληρώσει ξανά.'),
+                  ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Άκυρο')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(ctx, true), child: const Text('Αποθήκευση')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final values = <String, dynamic>{
+      'kickoff': kickoff?.toUtc().toIso8601String(),
+      'venue': venue.text.trim().isEmpty ? null : venue.text.trim(),
+      'referee_id': refId,
+    };
+    if (reopen) {
+      values.addAll({
+        'home_score': null, 'away_score': null, 'ht_home': null, 'ht_away': null,
+        'report': <String, dynamic>{}, 'report_status': 'none', 'report_submitted_at': null, 'status': 'scheduled',
+      });
+    } else if (correct) {
+      final h = int.tryParse(hs.text.trim()), a = int.tryParse(as_.text.trim());
+      if (h == null || a == null || h < 0 || a < 0) {
+        if (mounted) showMessage(context, 'Γράψε έγκυρο σκορ.');
+        return;
+      }
+      values.addAll({'home_score': h, 'away_score': a, 'status': 'finished'});
+    }
+    await _run(() => Repo.updateMatch(m.id, values), 'Ο αγώνας ενημερώθηκε.', comp: _compId);
+  }
+
   Widget _roundBlock(String title, List<AdminMatch> ms, {bool collapsible = false}) {
     final lines = [
       for (final m in ms)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            Expanded(child: Text(m.home, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis)),
-            SizedBox(
-              width: 64,
-              child: Text(m.finished ? '${m.homeScore} - ${m.awayScore}' : '–',
-                  textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _editMatch(m),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(child: Text(m.home, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis)),
+                  SizedBox(
+                    width: 64,
+                    child: Text(
+                        m.finished
+                            ? '${m.homeScore} - ${m.awayScore}'
+                            : m.htHome != null
+                                ? '${m.htHome} - ${m.htAway}'
+                                : '–',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: m.finished || m.htHome == null ? null : zoneColors['barrage'])),
+                  ),
+                  Expanded(child: Text(m.away, overflow: TextOverflow.ellipsis)),
+                ]),
+                const SizedBox(height: 2),
+                Text(_matchMeta(m), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ]),
             ),
-            Expanded(child: Text(m.away, overflow: TextOverflow.ellipsis)),
-          ]),
+          ),
         ),
     ];
     if (!collapsible) {

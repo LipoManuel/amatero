@@ -31,7 +31,13 @@ class Match {
         away = (j['away'] as Map)['name'] as String,
         homeScore = j['home_score'] as int?,
         awayScore = j['away_score'] as int?,
+        htHome = j['ht_home'] as int?,
+        htAway = j['ht_away'] as int?,
+        reportStatus = j['report_status'] as String? ?? 'none',
         status = j['status'] as String;
+  final int? htHome, htAway;
+  final String reportStatus;
+  bool get atHalftime => reportStatus == 'halftime' && htHome != null && htAway != null && status != 'finished';
   final int matchday;
   final DateTime? kickoff;
   final String? venue;
@@ -295,11 +301,47 @@ class AdminMatch {
         away = (j['away'] as Map)['name'] as String,
         homeScore = j['home_score'] as int?,
         awayScore = j['away_score'] as int?,
+        htHome = j['ht_home'] as int?,
+        htAway = j['ht_away'] as int?,
+        kickoff = j['kickoff'] == null ? null : DateTime.parse(j['kickoff'] as String).toLocal(),
+        venue = j['venue'] as String?,
+        refereeId = j['referee_id'] as String?,
+        reportStatus = j['report_status'] as String? ?? 'none',
         status = j['status'] as String;
+  final int? htHome, htAway;
+  final DateTime? kickoff;
+  final String? venue, refereeId;
+  final String reportStatus;
   final String id, stage, homeId, awayId, home, away, status;
   final int matchday;
   final int? homeScore, awayScore;
   bool get finished => status == 'finished' && homeScore != null && awayScore != null;
+}
+
+/// Αγώνας όπως τον βλέπει ο διαιτητής που τον έχει αναλάβει.
+class RefMatch {
+  RefMatch.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        matchday = j['matchday'] as int,
+        kickoff = j['kickoff'] == null ? null : DateTime.parse(j['kickoff'] as String).toLocal(),
+        venue = j['venue'] as String?,
+        home = (j['home'] as Map)['name'] as String,
+        away = (j['away'] as Map)['name'] as String,
+        homeScore = j['home_score'] as int?,
+        awayScore = j['away_score'] as int?,
+        htHome = j['ht_home'] as int?,
+        htAway = j['ht_away'] as int?,
+        reportStatus = j['report_status'] as String? ?? 'none',
+        report = Map<String, dynamic>.from(j['report'] as Map? ?? const {}),
+        competition = ((j['competitions'] as Map?)?['name'] as String?) ?? '',
+        union = ((((j['competitions'] as Map?)?['seasons'] as Map?)?['unions'] as Map?)?['name'] as String?) ?? '';
+  final String id, home, away, reportStatus, competition, union;
+  final int matchday;
+  final DateTime? kickoff;
+  final String? venue;
+  final int? homeScore, awayScore, htHome, htAway;
+  final Map<String, dynamic> report;
+  bool get isFinal => reportStatus == 'final';
 }
 
 class Repo {
@@ -344,7 +386,7 @@ class Repo {
   static Future<List<Match>> matches(String competitionId) async {
     final rows = await db
         .from('matches')
-        .select('matchday,kickoff,venue,home_score,away_score,status,home:clubs!matches_home_club_id_fkey(name),away:clubs!matches_away_club_id_fkey(name)')
+        .select('matchday,kickoff,venue,home_score,away_score,ht_home,ht_away,report_status,status,home:clubs!matches_home_club_id_fkey(name),away:clubs!matches_away_club_id_fkey(name)')
         .eq('competition_id', competitionId)
         .order('kickoff');
     return [for (final r in rows) Match.fromJson(r)];
@@ -467,7 +509,8 @@ class Repo {
   static Future<List<AdminMatch>> adminMatches(String competitionId) async {
     final rows = await db
         .from('matches')
-        .select('id, matchday, stage, home_club_id, away_club_id, home_score, away_score, status, '
+        .select('id, matchday, stage, home_club_id, away_club_id, home_score, away_score, ht_home, ht_away, kickoff, venue, '
+            'referee_id, report_status, status, '
             'home:clubs!matches_home_club_id_fkey(name), away:clubs!matches_away_club_id_fkey(name)')
         .eq('competition_id', competitionId)
         .order('matchday');
@@ -481,4 +524,43 @@ class Repo {
       await db.from('matches').insert([for (final r in rows) {...r, 'competition_id': competitionId}]);
     }
   }
+
+  static Future<void> updateMatch(String id, Map<String, dynamic> values) => db.from('matches').update(values).eq('id', id);
+
+  /// Εγκεκριμένοι διαιτητές της Ένωσης: (id, ονοματεπώνυμο).
+  static Future<List<(String, String)>> unionReferees(String unionId) async {
+    final rows = await db
+        .from('profiles')
+        .select('id, full_name, email')
+        .eq('union_id', unionId)
+        .eq('role', 'referee')
+        .eq('status', 'approved')
+        .order('full_name');
+    return [for (final r in rows) (r['id'] as String, (r['full_name'] as String?) ?? (r['email'] as String))];
+  }
+
+  static Future<List<RefMatch>> myRefereeMatches() async {
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) return [];
+    final rows = await db
+        .from('matches')
+        .select('id, matchday, kickoff, venue, home_score, away_score, ht_home, ht_away, report_status, report, '
+            'home:clubs!matches_home_club_id_fkey(name), away:clubs!matches_away_club_id_fkey(name), '
+            'competitions(name, seasons(name, unions(name)))')
+        .eq('referee_id', uid)
+        .order('kickoff', ascending: true, nullsFirst: false);
+    return [for (final r in rows) RefMatch.fromJson(r)];
+  }
+
+  static Future<void> submitReport(String matchId,
+          {required String stage, required int htHome, required int htAway, int? home, int? away, required Map<String, dynamic> report}) =>
+      db.rpc('submit_match_report', params: {
+        'p_match': matchId,
+        'p_stage': stage,
+        'p_ht_home': htHome,
+        'p_ht_away': htAway,
+        'p_home': home,
+        'p_away': away,
+        'p_report': report,
+      });
 }

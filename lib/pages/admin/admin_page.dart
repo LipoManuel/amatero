@@ -7,6 +7,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../auth_layout.dart';
 import 'competitions_tab.dart';
+import 'referee_page.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
@@ -38,6 +39,9 @@ class _AdminPageState extends State<AdminPage> {
     final me = _me;
     if (me != null && me.role == 'eps_admin' && me.status == 'approved' && me.unionId != null) {
       return _UnionDashboard(me: me, onLogout: _logout);
+    }
+    if (me != null && me.role == 'referee' && me.status == 'approved') {
+      return RefereeDashboard(me: me, onLogout: _logout);
     }
     if (me == null || me.role != 'super_admin' || me.status != 'approved') {
       return Scaffold(
