@@ -93,6 +93,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
           _regsDirty = false;
         }
       });
+      _loadAlerts();
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -866,6 +867,8 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                 ]);
         }),
         const SizedBox(height: 32),
+        _refereesSection(),
+        const SizedBox(height: 32),
         Text('Κανονισμός / Καταστατικό σεζόν ${s.name}', style: display(18, weight: FontWeight.w700)),
         const SizedBox(height: 4),
         const Text('Η προκήρυξη της σεζόν: σύστημα διεξαγωγής, άνοδοι-υποβιβασμοί, Final Four κυπέλλου, κανόνες ηλικιών, πειθαρχικά κ.λπ.',
@@ -1122,6 +1125,269 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     ];
   }
 
+  int _deadline = 3;
+  List<(AdminMatch, String, String)> _alerts = [];
+
+  Future<void> _loadAlerts() async {
+    final cur = _current;
+    if (cur == null) return;
+    try {
+      final d = await Repo.refereeDeadline(widget.unionId);
+      final list = await Repo.unassignedMatches(cur.id, DateTime.now().add(Duration(days: d + 7)));
+      if (mounted) {
+        setState(() {
+          _deadline = d;
+          _alerts = list;
+        });
+      }
+    } catch (_) {}
+  }
+
+  bool _overdue(AdminMatch m) => m.kickoff != null && m.kickoff!.isBefore(DateTime.now().add(Duration(days: _deadline)));
+
+  Widget _refereesSection() {
+    final urgent = _alerts.where((a) => _overdue(a.$1)).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Ορισμοί διαιτητών', style: display(18, weight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      const Text('Οι διαιτητές ορίζονται ανά αγωνιστική, από το Πρόγραμμα κάθε διοργάνωσης («Ορισμοί διαιτητών»).',
+          style: TextStyle(color: AppColors.muted)),
+      const SizedBox(height: 10),
+      AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const Text('Προθεσμία ορισμού:', style: TextStyle(fontWeight: FontWeight.w600)),
+            SizedBox(
+              width: 200,
+              child: DropdownButtonFormField<int>(
+                key: ValueKey('dl-$_deadline'),
+                initialValue: _deadline,
+                isDense: true,
+                decoration: const InputDecoration(isDense: true),
+                items: [
+                  for (final d in [1, 2, 3, 4, 5, 7, 10, 14])
+                    DropdownMenuItem(value: d, child: Text(d == 1 ? '1 ημέρα πριν' : '$d ημέρες πριν')),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  _run(() => Repo.setRefereeDeadline(widget.unionId, v), 'Η προθεσμία ορίστηκε σε $v ημέρες.');
+                },
+              ),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          if (_alerts.isEmpty)
+            Row(children: [
+              Icon(Icons.check_circle_outline, color: zoneColors['up'], size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text('Όλοι οι αγώνες των επόμενων ${_deadline + 7} ημερών έχουν διαιτητή.',
+                      style: const TextStyle(color: AppColors.muted))),
+            ])
+          else ...[
+            Row(children: [
+              Icon(Icons.warning_amber_rounded, color: urgent > 0 ? zoneColors['down'] : zoneColors['barrage'], size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    urgent > 0
+                        ? '$urgent ${urgent == 1 ? 'αγώνας είναι' : 'αγώνες είναι'} μέσα στην προθεσμία χωρίς διαιτητή'
+                        : '${_alerts.length} ${_alerts.length == 1 ? 'αγώνας' : 'αγώνες'} των επόμενων ημερών χωρίς διαιτητή',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            for (final (m, _, compName) in _alerts.take(12))
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _editMatch(m),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  child: Row(children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: _overdue(m) ? zoneColors['down'] : zoneColors['barrage'], shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                        width: 150,
+                        child: Text('${dayLabel(m.kickoff!)} ${hhmm(m.kickoff!)}', style: const TextStyle(fontSize: 13, color: AppColors.muted))),
+                    Expanded(child: Text('${m.home} - ${m.away}', overflow: TextOverflow.ellipsis)),
+                    const SizedBox(width: 8),
+                    Text('$compName · ${roundLabel(m.matchday)}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ]),
+                ),
+              ),
+            if (_alerts.length > 12)
+              Text('και άλλοι ${_alerts.length - 12}…', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          ],
+        ]),
+      ),
+    ]);
+  }
+
+  /// Ορισμοί διαιτητών για όλη την αγωνιστική, με αυτόματη πρόταση.
+  Future<void> _assignRound(String title, List<AdminMatch> ms) async {
+    await _ensureRefs();
+    final sid = _seasonId;
+    if (!mounted || sid == null) return;
+    final refs = _refs ?? [];
+    if (refs.isEmpty) {
+      showMessage(context, 'Η Ένωση δεν έχει ακόμα εγκεκριμένους διαιτητές.');
+      return;
+    }
+    List<RefAssignment> history;
+    try {
+      history = await Repo.seasonAssignments(sid);
+    } catch (_) {
+      if (mounted) showMessage(context, 'Δεν φόρτωσαν οι ορισμοί της σεζόν.');
+      return;
+    }
+    if (!mounted) return;
+    final open = ms.where((m) => !m.finished && m.reportStatus == 'none').toList();
+    final pick = {for (final m in open) m.id: m.refereeId};
+    final kick = {for (final m in open) m.id: m.kickoff};
+    final load = <String, int>{};
+    for (final h in history) {
+      load[h.refereeId] = (load[h.refereeId] ?? 0) + 1;
+    }
+    String dayOf(String id) {
+      final k = kick[id];
+      return k == null ? 'round' : '${k.year}-${k.month}-${k.day}';
+    }
+
+    // Διαιτητής με δεύτερο αγώνα την ίδια μέρα (σε αυτή ή σε άλλη διοργάνωση).
+    String? clash(String matchId) {
+      final r = pick[matchId];
+      if (r == null) return null;
+      final day = dayOf(matchId);
+      final inRound = pick.entries.any((e) => e.key != matchId && e.value == r && dayOf(e.key) == day);
+      final elsewhere = history.any((h) =>
+          h.refereeId == r && !pick.containsKey(h.matchId) && h.kickoff != null && day != 'round' &&
+          '${h.kickoff!.year}-${h.kickoff!.month}-${h.kickoff!.day}' == day);
+      return inRound || elsewhere ? 'Έχει κι άλλον αγώνα την ίδια μέρα' : null;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        return AlertDialog(
+          title: Text('Ορισμοί διαιτητών · $title'),
+          content: SizedBox(
+            width: 640,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Wrap(spacing: 10, runSpacing: 8, children: [
+                  FilledButton.icon(
+                    style: _compact,
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: const Text('Αυτόματη πρόταση'),
+                    onPressed: () => setD(() {
+                      final sug = suggestReferees(
+                        round: [for (final m in open) _withKickoff(m, kick[m.id])],
+                        current: pick,
+                        referees: [for (final r in refs) r.$1],
+                        history: history,
+                      );
+                      pick.addAll(sug);
+                      if (open.any((m) => pick[m.id] == null) && ctx.mounted) {
+                        showMessage(ctx, 'Δεν φτάνουν οι διαιτητές για όλους τους αγώνες της ίδιας μέρας.');
+                      }
+                    }),
+                  ),
+                  OutlinedButton.icon(
+                    style: _compact,
+                    icon: const Icon(Icons.event_outlined),
+                    label: const Text('Ημέρα & ώρα για όλους'),
+                    onPressed: () async {
+                      final base = open.map((m) => kick[m.id]).whereType<DateTime>().firstOrNull ?? DateTime.now();
+                      final d = await showDatePicker(context: ctx, initialDate: base, firstDate: DateTime(2020), lastDate: DateTime(2035));
+                      if (d == null || !ctx.mounted) return;
+                      final t = await showTimePicker(
+                          context: ctx, initialTime: kick.values.whereType<DateTime>().isEmpty ? const TimeOfDay(hour: 15, minute: 0) : TimeOfDay.fromDateTime(base));
+                      if (t == null) return;
+                      setD(() {
+                        for (final m in open) {
+                          kick[m.id] = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+                        }
+                      });
+                    },
+                  ),
+                  TextButton(onPressed: () => setD(() => pick.updateAll((_, _) => null)), child: const Text('Καθαρισμός')),
+                ]),
+                const SizedBox(height: 6),
+                Text('Προτείνει όσους έχουν τους λιγότερους αγώνες στη σεζόν και όσο γίνεται όχι τις ίδιες ομάδες ξανά. Δεν δίνει δύο αγώνες την ίδια μέρα.',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                const SizedBox(height: 12),
+                if (open.isEmpty) const Text('Όλοι οι αγώνες της αγωνιστικής έχουν ήδη φύλλο αγώνα.'),
+                for (final m in open) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(children: [
+                      Expanded(
+                        flex: 5,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${m.home} - ${m.away}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(kick[m.id] == null ? 'Χωρίς ημέρα/ώρα' : '${dayLabel(kick[m.id]!)} ${hhmm(kick[m.id]!)}',
+                              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          if (clash(m.id) != null)
+                            Text(clash(m.id)!, style: TextStyle(color: zoneColors['down'], fontSize: 12, fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 4,
+                        child: DropdownButtonFormField<String?>(
+                          key: ValueKey('${m.id}-${pick[m.id]}'),
+                          initialValue: pick[m.id],
+                          isExpanded: true,
+                          isDense: true,
+                          decoration: const InputDecoration(isDense: true),
+                          items: [
+                            const DropdownMenuItem<String?>(value: null, child: Text('—')),
+                            for (final r in refs)
+                              DropdownMenuItem<String?>(value: r.$1, child: Text('${r.$2} (${load[r.$1] ?? 0})', overflow: TextOverflow.ellipsis)),
+                          ],
+                          onChanged: (v) => setD(() => pick[m.id] = v),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ],
+                if (ms.length > open.length)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('${ms.length - open.length} αγώνες έχουν ήδη φύλλο αγώνα ή αποτέλεσμα και δεν αλλάζουν εδώ.',
+                        style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ),
+                const SizedBox(height: 4),
+                const Text('Σε παρένθεση: αγώνες που έχει ήδη ο διαιτητής στη σεζόν.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Άκυρο')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(ctx, true), child: const Text('Αποθήκευση')),
+          ],
+        );
+      }),
+    );
+    if (ok != true) return;
+    final changed = [
+      for (final m in open)
+        if (pick[m.id] != m.refereeId || kick[m.id] != m.kickoff) m,
+    ];
+    if (changed.isEmpty) return;
+    await _run(() async {
+      for (final m in changed) {
+        await Repo.updateMatch(m.id, {'referee_id': pick[m.id], 'kickoff': kick[m.id]?.toUtc().toIso8601String()});
+      }
+    }, 'Αποθηκεύτηκαν ${changed.length} ${changed.length == 1 ? 'ορισμός' : 'ορισμοί'}.', comp: _compId);
+  }
+
+  static AdminMatch _withKickoff(AdminMatch m, DateTime? k) => m.copyWith(kickoff: k);
+
   List<(String, String)>? _refs;
 
   String _refName(String? id) => id == null ? 'Χωρίς διαιτητή' : (_refs?.where((r) => r.$1 == id).firstOrNull?.$2 ?? 'Διαιτητής');
@@ -1304,10 +1570,24 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text('${ms.length} αγώνες · ${ms.where((m) => m.finished).length} με αποτέλεσμα',
+          subtitle: Text(
+              '${ms.length} αγώνες · ${ms.where((m) => m.finished).length} με αποτέλεσμα'
+              '${ms.any((m) => !m.finished && m.refereeId == null) ? ' · ${ms.where((m) => !m.finished && m.refereeId == null).length} χωρίς διαιτητή' : ''}',
               style: const TextStyle(color: AppColors.muted, fontSize: 13)),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          children: lines,
+          children: [
+            if (ms.any((m) => !m.finished))
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  style: _compact,
+                  onPressed: () => _assignRound(title, ms),
+                  icon: const Icon(Icons.sports_outlined),
+                  label: const Text('Ορισμοί διαιτητών'),
+                ),
+              ),
+            ...lines,
+          ],
         ),
       ),
     );

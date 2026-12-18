@@ -316,6 +316,69 @@ class AdminMatch {
   final int matchday;
   final int? homeScore, awayScore;
   bool get finished => status == 'finished' && homeScore != null && awayScore != null;
+
+  AdminMatch copyWith({DateTime? kickoff}) => AdminMatch.fromJson({
+        'id': id, 'matchday': matchday, 'stage': stage, 'home_club_id': homeId, 'away_club_id': awayId,
+        'home': {'name': home}, 'away': {'name': away}, 'home_score': homeScore, 'away_score': awayScore,
+        'ht_home': htHome, 'ht_away': htAway, 'kickoff': (kickoff ?? this.kickoff)?.toIso8601String(),
+        'venue': venue, 'referee_id': refereeId, 'report_status': reportStatus, 'status': status,
+      });
+}
+
+class RefAssignment {
+  const RefAssignment(this.matchId, this.refereeId, this.homeId, this.awayId, this.kickoff);
+  final String matchId, refereeId, homeId, awayId;
+  final DateTime? kickoff;
+}
+
+String _dayKey(DateTime? d) => d == null ? 'round' : '${d.year}-${d.month}-${d.day}';
+
+/// Προτείνει διαιτητή για όσους αγώνες της αγωνιστικής δεν έχουν: λιγότεροι ορισμοί στη σεζόν,
+/// όσο γίνεται λιγότερες φορές με τις ίδιες ομάδες, ποτέ δύο αγώνες την ίδια μέρα.
+Map<String, String> suggestReferees({
+  required List<AdminMatch> round,
+  required Map<String, String?> current,
+  required List<String> referees,
+  required List<RefAssignment> history,
+}) {
+  final roundIds = {for (final m in round) m.id};
+  final load = {for (final r in referees) r: 0};
+  final withClub = <String, int>{};
+  final busy = <String, Set<String>>{for (final r in referees) r: {}};
+  void book(String ref, String home, String away, DateTime? day) {
+    load[ref] = (load[ref] ?? 0) + 1;
+    withClub['$ref|$home'] = (withClub['$ref|$home'] ?? 0) + 1;
+    withClub['$ref|$away'] = (withClub['$ref|$away'] ?? 0) + 1;
+    busy.putIfAbsent(ref, () => {}).add(_dayKey(day));
+  }
+
+  for (final h in history) {
+    if (!roundIds.contains(h.matchId)) book(h.refereeId, h.homeId, h.awayId, h.kickoff);
+  }
+  for (final m in round) {
+    final r = current[m.id];
+    if (r != null) book(r, m.homeId, m.awayId, m.kickoff);
+  }
+  final out = <String, String>{};
+  for (final m in round) {
+    if (current[m.id] != null) continue;
+    final day = _dayKey(m.kickoff);
+    String? best;
+    var bestScore = 1 << 30;
+    for (final r in referees) {
+      if (busy[r]!.contains(day)) continue;
+      final score = (withClub['$r|${m.homeId}'] ?? 0) * 3 + (withClub['$r|${m.awayId}'] ?? 0) * 3 + load[r]!;
+      if (score < bestScore) {
+        bestScore = score;
+        best = r;
+      }
+    }
+    if (best != null) {
+      out[m.id] = best;
+      book(best, m.homeId, m.awayId, m.kickoff);
+    }
+  }
+  return out;
 }
 
 /// Αγώνας όπως τον βλέπει ο διαιτητής που τον έχει αναλάβει.
@@ -537,6 +600,49 @@ class Repo {
         .eq('status', 'approved')
         .order('full_name');
     return [for (final r in rows) (r['id'] as String, (r['full_name'] as String?) ?? (r['email'] as String))];
+  }
+
+  static const _adminMatchCols = 'id, matchday, stage, home_club_id, away_club_id, home_score, away_score, ht_home, ht_away, kickoff, venue, '
+      'referee_id, report_status, status, '
+      'home:clubs!matches_home_club_id_fkey(name), away:clubs!matches_away_club_id_fkey(name)';
+
+  static Future<int> refereeDeadline(String unionId) async {
+    final r = await db.from('unions').select('referee_deadline_days').eq('id', unionId).maybeSingle();
+    return (r?['referee_deadline_days'] as int?) ?? 3;
+  }
+
+  static Future<void> setRefereeDeadline(String unionId, int days) =>
+      db.rpc('set_referee_deadline', params: {'p_union': unionId, 'p_days': days});
+
+  /// Όλοι οι ορισμοί διαιτητών της σεζόν (για δίκαιη κατανομή).
+  static Future<List<RefAssignment>> seasonAssignments(String seasonId) async {
+    final rows = await db
+        .from('matches')
+        .select('id, referee_id, home_club_id, away_club_id, kickoff, competitions!inner(season_id)')
+        .eq('competitions.season_id', seasonId)
+        .not('referee_id', 'is', null);
+    return [
+      for (final r in rows)
+        RefAssignment(r['id'] as String, r['referee_id'] as String, r['home_club_id'] as String, r['away_club_id'] as String,
+            r['kickoff'] == null ? null : DateTime.parse(r['kickoff'] as String).toLocal()),
+    ];
+  }
+
+  /// Αγώνες της σεζόν χωρίς διαιτητή που παίζονται μέχρι [until].
+  static Future<List<(AdminMatch, String, String)>> unassignedMatches(String seasonId, DateTime until) async {
+    final rows = await db
+        .from('matches')
+        .select('$_adminMatchCols, competitions!inner(id, name, season_id)')
+        .eq('competitions.season_id', seasonId)
+        .isFilter('referee_id', null)
+        .eq('status', 'scheduled')
+        .gte('kickoff', DateTime.now().toUtc().toIso8601String())
+        .lte('kickoff', until.toUtc().toIso8601String())
+        .order('kickoff');
+    return [
+      for (final r in rows)
+        (AdminMatch.fromJson(r), (r['competitions'] as Map)['id'] as String, (r['competitions'] as Map)['name'] as String),
+    ];
   }
 
   static Future<List<RefMatch>> myRefereeMatches() async {
