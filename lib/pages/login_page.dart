@@ -22,7 +22,12 @@ class _LoginPageState extends State<LoginPage> {
       await Supabase.instance.client.auth.signInWithPassword(email: _email.text.trim(), password: _pass.text);
       if (mounted) context.go('/admin');
     } on AuthException catch (e) {
-      if (mounted) showMessage(context, e.code == 'email_not_confirmed' ? 'Επιβεβαίωσε πρώτα το email σου.' : 'Λάθος email ή κωδικός.');
+      if (!mounted) return;
+      showMessage(context, e.code == 'email_not_confirmed'
+              ? 'Επιβεβαίωσε πρώτα το email σου.'
+              : e.code == 'user_banned'
+                  ? 'Ο λογαριασμός σου έχει απενεργοποιηθεί.'
+                  : 'Λάθος email ή κωδικός.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

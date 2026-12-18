@@ -47,13 +47,22 @@ class _AdminPageState extends State<AdminPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(me?.status == 'pending' ? 'Η αίτησή σου περιμένει έγκριση' : 'Ο πίνακας ελέγχου έρχεται σύντομα',
+                Text(
+                    me?.status == 'pending'
+                        ? 'Η αίτησή σου περιμένει έγκριση'
+                        : me?.status == 'disabled'
+                            ? 'Ο λογαριασμός σου είναι απενεργοποιημένος'
+                            : me?.status == 'rejected'
+                                ? 'Η αίτησή σου απορρίφθηκε'
+                                : 'Ο πίνακας ελέγχου έρχεται σύντομα',
                     style: display(26, weight: FontWeight.w700)),
                 const SizedBox(height: 12),
                 Text(
                   me?.status == 'pending'
                       ? 'Θα λάβεις email μόλις εγκριθεί ο λογαριασμός σου.'
-                      : 'Ο πίνακας για ${roleLabels[me?.role] ?? 'τον ρόλο σου'} είναι στην επόμενη έκδοση.',
+                      : me?.status == 'disabled' || me?.status == 'rejected'
+                          ? 'Για οποιαδήποτε απορία επικοινώνησε με τη διαχείριση του Amatero.'
+                          : 'Ο πίνακας για ${roleLabels[me?.role] ?? 'τον ρόλο σου'} είναι στην επόμενη έκδοση.',
                   style: const TextStyle(fontSize: 15, color: AppColors.muted),
                 ),
                 const SizedBox(height: 24),
@@ -102,15 +111,23 @@ class _AdminPageState extends State<AdminPage> {
         ),
         body: TabBarView(children: [
           _Overview(name: me.fullName ?? me.email),
-          _Users(
+          const _Users(
             title: 'Αιτήσεις',
-            sections: const [
+            sections: [
               ('Ενώσεις (ΕΠΣ)', {'eps_admin'}),
               ('Scouts & Μάνατζερ', {'scout', 'agent'}),
             ],
             pendingOnly: true,
+            approveRoles: {'eps_admin', 'scout', 'agent'},
+            canDelete: true,
           ),
-          const _Users(title: 'Όλοι οι χρήστες', sections: [('', null)], pendingOnly: false),
+          const _Users(
+            title: 'Όλοι οι χρήστες',
+            sections: [('', null)],
+            pendingOnly: false,
+            approveRoles: {'eps_admin', 'scout', 'agent'},
+            canDelete: true,
+          ),
           const _Unions(),
         ]),
       ),
@@ -168,12 +185,22 @@ class _Overview extends StatelessWidget {
 
 /// Λίστα χρηστών σε ενότητες ανά ρόλο. `roles == null` σημαίνει όλοι.
 class _Users extends StatefulWidget {
-  const _Users({required this.title, required this.sections, required this.pendingOnly, this.manageRoles});
+  const _Users({
+    required this.title,
+    required this.sections,
+    required this.pendingOnly,
+    required this.approveRoles,
+    this.manageRoles,
+    this.canDelete = false,
+  });
   final String title;
   final List<(String, Set<String>?)> sections;
   final bool pendingOnly;
-  /// Ρόλοι που μπορεί να εγκρίνει όποιος βλέπει τη λίστα. `null` σημαίνει όλοι εκτός Super Admin.
+  /// Ρόλοι των οποίων τις αιτήσεις εγκρίνει όποιος βλέπει τη λίστα.
+  final Set<String> approveRoles;
+  /// Ρόλοι που μπορεί να ενεργοποιεί/απενεργοποιεί. `null` σημαίνει όλοι εκτός Super Admin.
   final Set<String>? manageRoles;
+  final bool canDelete;
   @override
   State<_Users> createState() => _UsersState();
 }
@@ -185,11 +212,45 @@ class _UsersState extends State<_Users> {
     try {
       await Repo.setStatus(p.id, status);
       setState(() => _future = Repo.profiles());
-      if (mounted) showMessage(context, status == 'approved' ? 'Εγκρίθηκε: ${p.email}' : 'Απορρίφθηκε: ${p.email}');
+      final done = switch (status) {
+        'approved' => p.status == 'disabled' ? 'Ενεργοποιήθηκε' : 'Εγκρίθηκε',
+        'disabled' => 'Απενεργοποιήθηκε',
+        _ => 'Απορρίφθηκε',
+      };
+      if (mounted) showMessage(context, '$done: ${p.email}');
     } on PostgrestException catch (e) {
       if (mounted) showMessage(context, e.message);
     } catch (_) {
       if (mounted) showMessage(context, 'Η αλλαγή δεν αποθηκεύτηκε.');
+    }
+  }
+
+  Future<void> _delete(Profile p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Διαγραφή χρήστη'),
+        content: Text('Θέλεις σίγουρα να διαγράψεις τον λογαριασμό ${p.email}; Αυτό δεν αναιρείται. '
+            'Αν ο χρήστης είναι πρόεδρος Ένωσης ή σωματείου, η Ένωση ή το σωματείο μένει χωρίς πρόεδρο.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Διαγραφή'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Repo.deleteUser(p.id);
+      setState(() => _future = Repo.profiles());
+      if (mounted) showMessage(context, 'Διαγράφηκε: ${p.email}');
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } catch (_) {
+      if (mounted) showMessage(context, 'Η διαγραφή δεν έγινε.');
     }
   }
 
@@ -215,7 +276,16 @@ class _UsersState extends State<_Users> {
                 if (list.isEmpty) {
                   return [Text(widget.pendingOnly ? 'Δεν υπάρχουν αιτήσεις σε αναμονή.' : 'Δεν υπάρχουν χρήστες.', style: const TextStyle(color: AppColors.muted))];
                 }
-                return [for (final p in list) _UserCard(p: p, onSet: _set, canManage: p.role != 'super_admin' && (widget.manageRoles == null || widget.manageRoles!.contains(p.role)))];
+                return [
+                  for (final p in list)
+                    _UserCard(
+                      p: p,
+                      onSet: _set,
+                      onDelete: widget.canDelete && p.role != 'super_admin' ? _delete : null,
+                      canApprove: widget.approveRoles.contains(p.role),
+                      canManage: p.role != 'super_admin' && (widget.manageRoles == null || widget.manageRoles!.contains(p.role)),
+                    )
+                ];
               }(),
             ],
           ]);
@@ -224,14 +294,65 @@ class _UsersState extends State<_Users> {
 }
 
 class _UserCard extends StatelessWidget {
-  const _UserCard({required this.p, required this.onSet, required this.canManage});
+  const _UserCard({required this.p, required this.onSet, required this.canApprove, required this.canManage, this.onDelete});
   final Profile p;
+  /// Μπορεί να εγκρίνει ή να απορρίψει την αίτηση.
+  final bool canApprove;
+  /// Μπορεί να ενεργοποιεί ή να απενεργοποιεί τον εγκεκριμένο χρήστη.
   final bool canManage;
   final Future<void> Function(Profile, String) onSet;
-  static const statusLabels = {'pending': 'Σε αναμονή', 'approved': 'Εγκεκριμένος', 'rejected': 'Απορρίφθηκε'};
+  final Future<void> Function(Profile)? onDelete;
+  static const statusLabels = {
+    'pending': 'Σε αναμονή',
+    'approved': 'Ενεργός',
+    'rejected': 'Απορρίφθηκε',
+    'disabled': 'Απενεργοποιημένος',
+  };
+
+  List<Widget> _actions() {
+    const size = Size(120, 44);
+    final isRequest = p.status == 'pending' || p.status == 'rejected';
+    return [
+      if (isRequest && canApprove) ...[
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: size),
+          onPressed: () => onSet(p, 'approved'),
+          child: Text(p.unionRequest != null && p.unionRequest!['union_id'] == null
+              ? 'Έγκριση και δημιουργία Ένωσης'
+              : (p.clubRequest != null && p.clubRequest!['club_id'] == null ? 'Έγκριση και δημιουργία σωματείου' : 'Έγκριση')),
+        ),
+        if (p.status == 'pending')
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: size),
+            onPressed: () => onSet(p, 'rejected'),
+            child: const Text('Απόρριψη'),
+          ),
+      ],
+      if (!isRequest && canManage)
+        p.status == 'disabled'
+            ? FilledButton(
+                style: FilledButton.styleFrom(minimumSize: size),
+                onPressed: () => onSet(p, 'approved'),
+                child: const Text('Ενεργοποίηση'),
+              )
+            : OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: size),
+                onPressed: () => onSet(p, 'disabled'),
+                child: const Text('Απενεργοποίηση'),
+              ),
+      if (onDelete != null)
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: size, foregroundColor: Colors.red.shade700, side: BorderSide(color: Colors.red.shade200)),
+          onPressed: () => onDelete!(p),
+          icon: const Icon(Icons.delete_outline, size: 18),
+          label: const Text('Διαγραφή'),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final actions = _actions();
     final details = [
       roleLabels[p.role],
       p.unionName,
@@ -295,23 +416,9 @@ class _UserCard extends StatelessWidget {
               ),
             ],
           ]),
-          if (canManage)
-            Wrap(spacing: 8, children: [
-              if (p.status != 'approved')
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
-                  onPressed: () => onSet(p, 'approved'),
-                  child: Text(p.unionRequest != null && p.unionRequest!['union_id'] == null
-                      ? 'Έγκριση και δημιουργία Ένωσης'
-                      : (p.clubRequest != null && p.clubRequest!['club_id'] == null ? 'Έγκριση και δημιουργία σωματείου' : 'Έγκριση')),
-                ),
-              if (p.status != 'rejected')
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(120, 44)),
-                  onPressed: () => onSet(p, 'rejected'),
-                  child: const Text('Απόρριψη'),
-                ),
-            ]),
+          if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
+          if (actions.isEmpty && p.status == 'pending' && !canApprove)
+            const Text('Την αίτηση την εγκρίνει η Ένωση', style: TextStyle(fontSize: 13, color: AppColors.muted)),
         ]),
       ),
     );
@@ -374,12 +481,14 @@ class _UnionDashboard extends StatelessWidget {
                 ('Διαιτητές', {'referee'}),
               ],
               pendingOnly: true,
+              approveRoles: {'club_admin', 'referee'},
               manageRoles: {'club_admin', 'referee'},
             ),
             const _Users(
               title: 'Σωματεία & Διαιτητές',
               sections: [('Σωματεία', {'club_admin'}), ('Διαιτητές', {'referee'})],
               pendingOnly: false,
+              approveRoles: {'club_admin', 'referee'},
               manageRoles: {'club_admin', 'referee'},
             ),
           ]),

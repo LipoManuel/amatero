@@ -181,6 +181,9 @@ class Repo {
   static Future<void> setStatus(String profileId, String status) =>
       db.rpc('set_profile_status', params: {'target': profileId, 'new_status': status});
 
+  /// Οριστική διαγραφή χρήστη (μόνο Super Admin).
+  static Future<void> deleteUser(String profileId) => db.rpc('delete_user', params: {'target': profileId});
+
   static Future<Map<String, int>> counts() async {
     Future<int> c(String t) async => (await db.from(t).select('id').count(CountOption.exact)).count;
     final r = await Future.wait([c('unions'), c('clubs'), c('matches'), c('profiles')]);
