@@ -68,9 +68,12 @@ class Profile {
         role = j['role'] as String,
         status = j['status'] as String,
         unionName = (j['unions'] as Map?)?['name'] as String?,
+        unionId = j['union_id'] as String?,
+        organization = j['organization'] as String?,
+        licenseNo = j['license_no'] as String?,
         createdAt = DateTime.parse(j['created_at'] as String).toLocal();
   final String id, email, role, status;
-  final String? fullName, position, phone, unionName;
+  final String? fullName, position, phone, unionName, unionId, organization, licenseNo;
   final DateTime createdAt;
 }
 
@@ -79,6 +82,8 @@ const roleLabels = {
   'eps_admin': 'Ένωση (ΕΠΣ)',
   'club_admin': 'Σωματείο',
   'referee': 'Διαιτητής',
+  'scout': 'Scout',
+  'agent': 'Μάνατζερ',
 };
 
 class Repo {
@@ -141,8 +146,9 @@ class Repo {
     return [for (final r in rows) Profile.fromJson(r)];
   }
 
+  /// Έγκριση/απόρριψη μέσω της function της βάσης, που ελέγχει ποιος εγκρίνει ποιον.
   static Future<void> setStatus(String profileId, String status) =>
-      db.from('profiles').update({'status': status}).eq('id', profileId);
+      db.rpc('set_profile_status', params: {'target': profileId, 'new_status': status});
 
   static Future<Map<String, int>> counts() async {
     Future<int> c(String t) async => (await db.from(t).select('id').count(CountOption.exact)).count;

@@ -23,6 +23,10 @@ class _RegisterPageState extends State<RegisterPage> {
   final _phone = TextEditingController();
   final _pass = TextEditingController();
   final _pass2 = TextEditingController();
+  final _org = TextEditingController();
+  final _license = TextEditingController();
+
+  bool get _independent => _type == 'scout' || _type == 'agent';
 
   @override
   void initState() {
@@ -37,6 +41,7 @@ class _RegisterPageState extends State<RegisterPage> {
     if (_name.text.trim().isEmpty || _email.text.trim().isEmpty) return showMessage(context, 'Συμπλήρωσε όνομα και email.');
     if (_pass.text.length < 8) return showMessage(context, 'Ο κωδικός θέλει τουλάχιστον 8 χαρακτήρες.');
     if (_pass.text != _pass2.text) return showMessage(context, 'Οι κωδικοί δεν ταιριάζουν.');
+    if (!_independent && _union == null) return showMessage(context, 'Διάλεξε Ένωση.');
     if (!_terms) return showMessage(context, 'Αποδέξου τους όρους για να συνεχίσεις.');
     setState(() => _busy = true);
     try {
@@ -49,7 +54,9 @@ class _RegisterPageState extends State<RegisterPage> {
           'full_name': _name.text.trim(),
           'position': _position.text.trim(),
           'phone': _phone.text.trim(),
-          'union_id': _union ?? '',
+          'union_id': _independent ? '' : (_union ?? ''),
+          'organization': _org.text.trim(),
+          'license_no': _license.text.trim(),
         },
       );
       setState(() => _done = true);
@@ -96,6 +103,8 @@ class _RegisterPageState extends State<RegisterPage> {
             ('eps_admin', 'Ένωση (ΕΠΣ)', 'Διαχείριση πρωταθλημάτων και σωματείων'),
             ('club_admin', 'Σωματείο', 'Ρόστερ παικτών και στελεχών'),
             ('referee', 'Διαιτητής', 'Ορισμοί και φύλλο αγώνα'),
+            ('scout', 'Scout', 'Ανίχνευση ταλέντων για ομάδα ή ακαδημία'),
+            ('agent', 'Μάνατζερ', 'Εκπροσώπηση παικτών, με άδεια ατζέντη'),
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -115,17 +124,24 @@ class _RegisterPageState extends State<RegisterPage> {
         ]),
       ),
       const SizedBox(height: 12),
-      const FieldLabel('Ένωση'),
-      DropdownButtonFormField<String>(
-        initialValue: _union,
-        key: ValueKey(_unions.length),
-        isExpanded: true,
-        items: [for (final u in _unions) DropdownMenuItem(value: u.id, child: Text(u.name))],
-        onChanged: (v) => setState(() => _union = v),
-      ),
-      const SizedBox(height: 14),
+      if (!_independent) ...[
+        const FieldLabel('Ένωση'),
+        if (_unions.isEmpty)
+          const Text('Δεν υπάρχει ακόμα καμία Ένωση στην πλατφόρμα.', style: TextStyle(color: AppColors.muted))
+        else
+          DropdownButtonFormField<String>(
+            initialValue: _union,
+            key: ValueKey(_unions.length),
+            isExpanded: true,
+            items: [for (final u in _unions) DropdownMenuItem(value: u.id, child: Text(u.name))],
+            onChanged: (v) => setState(() => _union = v),
+          ),
+        const SizedBox(height: 14),
+      ],
       field('Ονοματεπώνυμο', _name),
-      field(_type == 'referee' ? 'Κατηγορία διαιτητή' : 'Θέση', _position),
+      if (_independent) field(_type == 'scout' ? 'Ομάδα ή ακαδημία που εκπροσωπείς' : 'Εταιρεία / γραφείο', _org),
+      if (_type == 'agent') field('Αριθμός άδειας FIFA', _license),
+      if (!_independent) field(_type == 'referee' ? 'Κατηγορία διαιτητή' : 'Θέση', _position),
       field('Email', _email, type: TextInputType.emailAddress),
       field('Τηλέφωνο', _phone, type: TextInputType.phone),
       field('Κωδικός (τουλάχιστον 8 χαρακτήρες)', _pass, obscure: true),
@@ -143,7 +159,7 @@ class _RegisterPageState extends State<RegisterPage> {
       Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: const Color(0xFFF1F5F3), borderRadius: BorderRadius.circular(10)),
-        child: const Text('Οι λογαριασμοί Ένωσης εγκρίνονται από την ομάδα του Amatero. Τα σωματεία και οι διαιτητές εγκρίνονται από την Ένωσή τους.',
+        child: const Text('Οι Ενώσεις, οι scouts και οι μάνατζερ εγκρίνονται από την ομάδα του Amatero. Τα σωματεία και οι διαιτητές εγκρίνονται από την Ένωσή τους.',
             style: TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF33413B))),
       ),
       const SizedBox(height: 14),
