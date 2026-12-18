@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repo.dart';
 import '../../theme.dart';
@@ -42,6 +43,9 @@ class _AdminPageState extends State<AdminPage> {
     }
     if (me != null && me.role == 'referee' && me.status == 'approved') {
       return RefereeDashboard(me: me, onLogout: _logout);
+    }
+    if (me != null && me.status == 'approved' && const {'club_admin', 'player', 'coach'}.contains(me.role)) {
+      return _ClubRedirect(onLogout: _logout);
     }
     if (me == null || me.role != 'super_admin' || me.status != 'approved') {
       return Scaffold(
@@ -1043,4 +1047,46 @@ class _GridCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Club presidents, coaches and players work in the club area (/club/),
+/// which shares the signed-in session with the main site.
+class _ClubRedirect extends StatefulWidget {
+  const _ClubRedirect({required this.onLogout});
+  final VoidCallback onLogout;
+  @override
+  State<_ClubRedirect> createState() => _ClubRedirectState();
+}
+
+class _ClubRedirectState extends State<_ClubRedirect> {
+  static final _url = Uri.base.resolve('/club/');
+
+  void _open() => launchUrl(_url, webOnlyWindowName: '_self');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: const SiteHeader(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Μεταφορά στο σωματείο σου…', style: display(26, weight: FontWeight.w700)),
+                const SizedBox(height: 24),
+                FilledButton(onPressed: _open, child: const Text('Άνοιγμα σωματείου')),
+                const SizedBox(height: 8),
+                OutlinedButton(onPressed: widget.onLogout, child: const Text('Αποσύνδεση')),
+              ]),
+            ),
+          ),
+        ),
+      );
 }

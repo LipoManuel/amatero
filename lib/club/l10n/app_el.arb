@@ -1,0 +1,1123 @@
+{
+  "@@locale": "el",
+  "appTitle": "AMATERO · ΣΩΜΑΤΕΙΟ",
+  "ourTeamName": "Σωματείο",
+  "founded": "Ιδρ. 1936",
+  "langEl": "ΕΛ",
+  "langEn": "EN",
+  "comingSoon": "Έρχεται σύντομα",
+  "save": "Αποθήκευση",
+  "cancel": "Άκυρο",
+  "genericError": "Κάτι πήγε στραβά. Δοκίμασε ξανά.",
+  "loginSubtitle": "Η εφαρμογή της ομάδας",
+  "loginEmailLabel": "Email",
+  "loginInvalidEmail": "Γράψε ένα έγκυρο email",
+  "loginFailed": "Λάθος email ή κωδικός",
+  "loginInactive": "Ο λογαριασμός σου δεν είναι ενεργός. Μίλα με τη διοίκηση.",
+  "resetPasswordTitle": "Επαναφορά κωδικού",
+  "resetPasswordBody": "Θα σου στείλουμε email με σύνδεσμο για να ορίσεις νέο κωδικό.",
+  "resetPasswordSend": "Αποστολή",
+  "resetPasswordSent": "Αν υπάρχει λογαριασμός με αυτό το email, σου στείλαμε σύνδεσμο.",
+  "setPasswordTitle": "Όρισε κωδικό",
+  "setPasswordIntro": "Καλώς ήρθες! Διάλεξε τον κωδικό με τον οποίο θα συνδέεσαι στην εφαρμογή.",
+  "newPasswordLabel": "Νέος κωδικός",
+  "confirmPasswordLabel": "Επιβεβαίωση κωδικού",
+  "passwordTooShort": "Τουλάχιστον 8 χαρακτήρες",
+  "passwordsDontMatch": "Οι κωδικοί δεν ταιριάζουν",
+  "setPasswordButton": "Αποθήκευση κωδικού",
+  "rulesMustAccept": "Για να συνεχίσεις, διάβασε και αποδέξου τον κανονισμό της ομάδας.",
+  "loginPasswordLabel": "Κωδικός",
+  "loginRememberMe": "Να με θυμάσαι",
+  "loginForgotPassword": "Ξέχασες τον κωδικό;",
+  "loginForgotPasswordInfo": "Επικοινώνησε με τη διοίκηση του συλλόγου για νέο κωδικό.",
+  "loginButton": "Σύνδεση",
+  "loginAccountsNote": "Τους λογαριασμούς τους δημιουργεί ο σύλλογος. Αν δεν έχεις, μίλα με τη διοίκηση.",
+  "loginRequiredField": "Συμπλήρωσε αυτό το πεδίο",
+  "navHome": "Αρχική",
+  "navTeam": "Ομάδα",
+  "navTraining": "Προπονήσεις",
+  "navMatches": "Αγώνες",
+  "navProfile": "Προφίλ",
+  "homeGreeting": "Γεια σου, {name} · {title}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "announcements": "Ανακοινώσεις",
+  "announcementsEmpty": "Δεν υπάρχουν ανακοινώσεις",
+  "audienceAll": "Όλοι",
+  "audiencePlayers": "Παίκτες",
+  "nextMatch": "Επόμενος αγώνας",
+  "nextTraining": "Επόμενη προπόνηση",
+  "noUpcomingMatch": "Δεν έχει προγραμματιστεί αγώνας",
+  "noUpcomingTraining": "Δεν έχει προγραμματιστεί προπόνηση",
+  "noUpcomingSessions": "Δεν έχουν προγραμματιστεί προπονήσεις",
+  "noPastSessions": "Δεν υπάρχουν προηγούμενες προπονήσεις",
+  "noStandings": "Η βαθμολογία δεν έχει καταχωριστεί ακόμα",
+  "noCupMatches": "Δεν υπάρχουν αγώνες Κυπέλλου ακόμα",
+  "noRules": "Ο κανονισμός δεν έχει δημοσιευτεί ακόμα",
+  "configMissingTitle": "Λείπουν οι ρυθμίσεις σύνδεσης",
+  "configMissingBody": "Η εφαρμογή δεν βρίσκει τη διεύθυνση και το κλειδί του Supabase. Ο διαχειριστής πρέπει να ορίσει τα SUPABASE_URL και SUPABASE_PUBLISHABLE_KEY και να ξαναχτίσει την εφαρμογή.",
+  "countdownDays": "{count, plural, =0{Σήμερα} =1{Αύριο} other{σε {count} μέρες}}",
+  "@countdownDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionLeague": "Πρωτάθλημα",
+  "competitionCup": "Κύπελλο",
+  "meetTime": "Συγκέντρωση {time}",
+  "@meetTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "coachNote": "Σημείωση προπονητή",
+  "attendanceSummary": "{yes} έρχονται · {no} όχι · {none} δεν απάντησαν",
+  "@attendanceSummary": {
+    "placeholders": {
+      "yes": {
+        "type": "int"
+      },
+      "no": {
+        "type": "int"
+      },
+      "none": {
+        "type": "int"
+      }
+    }
+  },
+  "rsvpYes": "Θα έρθω",
+  "rsvpNo": "Δεν μπορώ",
+  "teamSearchHint": "Αναζήτηση μέλους",
+  "filterAll": "Όλοι",
+  "filterStaff": "Διοίκηση",
+  "filterPlayers": "Παίκτες",
+  "sectionStaff": "Διοίκηση & τεχνικό επιτελείο",
+  "noMembersFound": "Δεν βρέθηκαν μέλη",
+  "positionGoalkeepers": "Τερματοφύλακες",
+  "positionDefenders": "Αμυντικοί",
+  "positionMidfielders": "Μέσοι",
+  "positionForwards": "Επιθετικοί",
+  "positionNone": "Χωρίς θέση",
+  "positionGoalkeeper": "Τερματοφύλακας",
+  "positionDefender": "Αμυντικός",
+  "positionMidfielder": "Μέσος",
+  "positionForward": "Επιθετικός",
+  "positionCentreBack": "Κεντρικός αμυντικός",
+  "positionFullBack": "Πλάγιος αμυντικός",
+  "positionDefensiveMidfielder": "Αμυντικός μέσος",
+  "positionCentralMidfielder": "Κεντρικός μέσος",
+  "positionAttackingMidfielder": "Επιθετικός μέσος",
+  "positionWinger": "Εξτρέμ",
+  "positionStriker": "Κεντρικός επιθετικός (Σέντερ φορ)",
+  "levelAdmin": "Διαχειριστής",
+  "levelCoach": "Προπονητής",
+  "levelCaptain": "Αρχηγός",
+  "levelPlayer": "Παίκτης",
+  "levelStaff": "Στέλεχος",
+  "levelSpectator": "Θεατής",
+  "spectatorBanner": "Λειτουργία θεατή · μόνο προβολή, οι αλλαγές δεν αποθηκεύονται",
+  "spectatorReadOnly": "Λειτουργία θεατή: μπορείς να δεις τα πάντα, αλλά δεν αποθηκεύεται καμία αλλαγή.",
+  "tagCaptain": "Αρχηγός",
+  "tagInjured": "Τραυματίας",
+  "tagSuspended": "Τιμωρία",
+  "playerStatsLine": "{matches} αγώνες · {goals} γκολ",
+  "@playerStatsLine": {
+    "placeholders": {
+      "matches": {
+        "type": "int"
+      },
+      "goals": {
+        "type": "int"
+      }
+    }
+  },
+  "callMember": "Κλήση",
+  "callingNumber": "Κλήση προς {phone}",
+  "@callingNumber": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "legendTraining": "Προπόνηση",
+  "legendMatch": "Αγώνας",
+  "myAttendance": "Η παρουσία μου",
+  "attendedOf": "{attended} από {total} προπονήσεις",
+  "@attendedOf": {
+    "placeholders": {
+      "attended": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "notCountedInAttendance": "Τα μέλη της διοίκησης και του επιτελείου δεν μετράνε στις παρουσίες.",
+  "upcomingSessions": "Επόμενες προπονήσεις",
+  "pastSessions": "Προηγούμενες προπονήσεις",
+  "newSession": "Νέα",
+  "present": "Παρών",
+  "absent": "Απών",
+  "presentCount": "{count} παρόντες",
+  "@presentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whoIsComing": "Ποιοι έρχονται",
+  "sendReminder": "Υπενθύμιση",
+  "reminderSent": "Στάλθηκε υπενθύμιση σε {count} μέλη",
+  "@reminderSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeRange": "{start} – {end}",
+  "@timeRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "inSquad": "Είσαι στην αποστολή",
+  "notInSquad": "Δεν είσαι στην αποστολή",
+  "squadNotAnnounced": "Η αποστολή δεν έχει ανακοινωθεί ακόμα",
+  "standings": "Βαθμολογία",
+  "standingsPos": "#",
+  "standingsTeam": "ΟΜΑΔΑ",
+  "standingsPlayed": "Α",
+  "standingsWon": "Ν",
+  "standingsDrawn": "Ι",
+  "standingsLost": "Η",
+  "standingsPoints": "Β",
+  "results": "Αποτελέσματα",
+  "noResults": "Δεν υπάρχουν αποτελέσματα ακόμα",
+  "resultWin": "Ν",
+  "resultDraw": "Ι",
+  "resultLoss": "Η",
+  "cupRun": "Πορεία στο Κύπελλο",
+  "teamCards": "Κάρτες ομάδας",
+  "addCard": "Καταχώρηση",
+  "noCards": "Δεν υπάρχουν κάρτες",
+  "minuteShort": "{minute}΄",
+  "@minuteShort": {
+    "placeholders": {
+      "minute": {
+        "type": "int"
+      }
+    }
+  },
+  "cardFormTitle": "Νέα κάρτα",
+  "cardPlayer": "Παίκτης",
+  "cardMatch": "Αγώνας",
+  "cardMinute": "Λεπτό",
+  "cardType": "Τύπος",
+  "cardYellow": "Κίτρινη",
+  "cardRed": "Κόκκινη",
+  "cardReason": "Αιτία",
+  "cardNote": "Σημείωση (προαιρετικά)",
+  "cardMinuteInvalid": "Γράψε λεπτό από 1 έως 130",
+  "cardSaved": "Η κάρτα καταχωρήθηκε",
+  "versus": "vs {opponent}",
+  "@versus": {
+    "placeholders": {
+      "opponent": {
+        "type": "String"
+      }
+    }
+  },
+  "statMatches": "Αγώνες",
+  "statGoals": "Γκολ",
+  "statCards": "Κάρτες",
+  "statAttendance": "Παρουσίες",
+  "latestAnnouncements": "Τελευταίες ανακοινώσεις",
+  "myCards": "Οι κάρτες μου",
+  "cleanRecord": "Καμία κάρτα. Μπράβο!",
+  "suspensionWarning": "{count, plural, =1{1 κίτρινη ακόμα = τιμωρία} other{{count} κίτρινες ακόμα = τιμωρία}}",
+  "@suspensionWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settings": "Ρυθμίσεις",
+  "teamRules": "Κανονισμός ομάδας",
+  "rulesAccepted": "Αποδεκτός",
+  "rulesPending": "Εκκρεμεί",
+  "notifications": "Ειδοποιήσεις",
+  "language": "Γλώσσα",
+  "changePassword": "Αλλαγή κωδικού",
+  "manageMembers": "Διαχείριση μελών και ρόλων",
+  "logout": "Αποσύνδεση",
+  "debugSwitchRole": "Αλλαγή ρόλου (debug)",
+  "shirtAndPosition": "#{number} · {position}",
+  "@shirtAndPosition": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "rulesVersion": "Έκδοση {version} · {date}",
+  "@rulesVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "rulesAcceptCheckbox": "Διάβασα και αποδέχομαι",
+  "rulesAcceptButton": "Αποδοχή",
+  "rulesAcceptedOn": "Αποδέχτηκες τον κανονισμό στις {date}",
+  "@rulesAcceptedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "manage": "Διαχείριση",
+  "add": "Προσθήκη",
+  "edit": "Επεξεργασία",
+  "delete": "Διαγραφή",
+  "saved": "Αποθηκεύτηκε",
+  "deleted": "Διαγράφηκε",
+  "invalidNumber": "Μη έγκυρος αριθμός",
+  "confirmDeleteTitle": "Διαγραφή;",
+  "confirmDeleteBody": "Να διαγραφεί «{name}»; Αυτό δεν αναιρείται.",
+  "@confirmDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileMembersCoach": "Παίκτες",
+  "tileOpponents": "Αντίπαλοι",
+  "membersNew": "Νέο μέλος",
+  "playersNew": "Νέος παίκτης",
+  "memberEdit": "Επεξεργασία μέλους",
+  "fieldFullName": "Ονοματεπώνυμο",
+  "fieldTitle": "Τίτλος (π.χ. Πρόεδρος, Ποδοσφαιριστής)",
+  "fieldLevel": "Ρόλος στην εφαρμογή",
+  "fieldShirtNumber": "Αριθμός φανέλας",
+  "fieldPosition": "Θέση",
+  "fieldPhone": "Τηλέφωνο",
+  "fieldInjured": "Τραυματίας",
+  "shirtNumberRange": "Από 1 έως 99",
+  "sendInvite": "Αποστολή πρόσκλησης με email",
+  "sendInviteHint": "Αντί για προσωρινό κωδικό. Χρειάζεται ρύθμιση email (SMTP) στο Supabase.",
+  "coachCreatesPlayersOnly": "Ως προπονητής δημιουργείς και επεξεργάζεσαι μόνο παίκτες.",
+  "tempPasswordTitle": "Προσωρινός κωδικός",
+  "tempPasswordBody": "Δώσε αυτόν τον κωδικό στον/στην {name}. Εμφανίζεται μόνο τώρα. Στην πρώτη σύνδεση θα ορίσει δικό του/της.",
+  "@tempPasswordBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copy": "Αντιγραφή",
+  "copied": "Αντιγράφηκε",
+  "done": "Έγινε",
+  "inviteSent": "Στάλθηκε πρόσκληση στο {email}",
+  "@inviteSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPassword": "Νέος προσωρινός κωδικός",
+  "resetPasswordConfirm": "Ο τωρινός κωδικός του/της {name} θα σταματήσει να ισχύει.",
+  "@resetPasswordConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deactivate": "Απενεργοποίηση",
+  "reactivate": "Επανενεργοποίηση",
+  "inactive": "Ανενεργό",
+  "showInactive": "Εμφάνιση ανενεργών",
+  "deleteMemberBody": "Θα διαγραφούν ο λογαριασμός του/της {name} και οι παρουσίες, οι κάρτες και τα γκολ του/της. Για να κρατήσεις το ιστορικό, προτίμησε απενεργοποίηση.",
+  "@deleteMemberBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noPosition": "Χωρίς θέση",
+  "mustChangePasswordBadge": "Περιμένει νέο κωδικό",
+  "trainingNew": "Νέα προπόνηση",
+  "trainingEdit": "Επεξεργασία προπόνησης",
+  "fieldDate": "Ημερομηνία",
+  "fieldStart": "Έναρξη",
+  "fieldEnd": "Λήξη",
+  "fieldPlace": "Τόπος",
+  "fieldFocus": "Αντικείμενο",
+  "endBeforeStart": "Η λήξη πρέπει να είναι μετά την έναρξη",
+  "cancelSession": "Ακύρωση προπόνησης",
+  "restoreSession": "Επαναφορά",
+  "cancelled": "Ακυρώθηκε",
+  "markPresence": "Παρουσίες",
+  "presenceUnknown": "Δεν καταγράφηκε",
+  "matchNew": "Νέος αγώνας",
+  "matchEdit": "Επεξεργασία αγώνα",
+  "fieldCompetition": "Διοργάνωση",
+  "fieldRound": "Αγωνιστική / φάση",
+  "fieldOpponent": "Αντίπαλος",
+  "homeGame": "Εντός έδρας",
+  "fieldVenue": "Γήπεδο",
+  "fieldMeetTime": "Ώρα συγκέντρωσης",
+  "fieldSeason": "Σεζόν",
+  "noOpponentsYet": "Πρόσθεσε πρώτα αντιπάλους (Διαχείριση → Αντίπαλοι).",
+  "squad": "Αποστολή",
+  "squadEdit": "Επιλογή αποστολής",
+  "squadPublish": "Ανακοίνωση",
+  "squadUnpublish": "Απόσυρση",
+  "squadPublishedBadge": "Ανακοινώθηκε",
+  "squadDraftBadge": "Πρόχειρη",
+  "squadCount": "{count} παίκτες",
+  "@squadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playedLabel": "Έπαιξε",
+  "score": "Σκορ",
+  "ourGoals": "Εμείς",
+  "theirGoals": "Αντίπαλος",
+  "clearScore": "Χωρίς σκορ",
+  "goalsAssists": "Γκολ & ασίστ",
+  "eventGoal": "Γκολ",
+  "eventAssist": "Ασίστ",
+  "noEvents": "Δεν έχουν καταχωριστεί γκολ",
+  "editCard": "Επεξεργασία κάρτας",
+  "minuteOptional": "Λεπτό (προαιρετικά)",
+  "opponentNew": "Νέος αντίπαλος",
+  "opponentEdit": "Επεξεργασία αντιπάλου",
+  "fieldTeamName": "Όνομα ομάδας",
+  "fieldShortName": "Σύντομο όνομα (προαιρετικά)",
+  "teamCrest": "Σήμα ομάδας",
+  "teamCrestChange": "Αλλαγή εικόνας",
+  "teamCrestRemove": "Αφαίρεση",
+  "teamCrestHint": "PNG ή JPG. Καλύτερα τετράγωνη εικόνα με διάφανο ή λευκό φόντο. Χωρίς εικόνα φαίνεται το αρχικό γράμμα της ομάδας.",
+  "ourTeamBadge": "Η ομάδα μας",
+  "standingNew": "Προσθήκη ομάδας",
+  "standingEdit": "Επεξεργασία γραμμής",
+  "fieldGoalsFor": "Γκολ υπέρ",
+  "fieldGoalsAgainst": "Γκολ κατά",
+  "fieldStandingPosition": "Θέση στη βαθμολογία",
+  "pointsAuto": "Βαθμοί: {points} (3 × νίκες + ισοπαλίες)",
+  "@pointsAuto": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "playedMismatch": "Οι αγώνες πρέπει να είναι νίκες + ισοπαλίες + ήττες",
+  "allTeamsInTable": "Όλες οι ομάδες είναι ήδη στη βαθμολογία",
+  "announcementNew": "Νέα ανακοίνωση",
+  "fieldAnnTitle": "Τίτλος",
+  "fieldAnnBody": "Κείμενο",
+  "fieldAudience": "Για",
+  "sectionNew": "Νέα ενότητα",
+  "sectionEdit": "Επεξεργασία ενότητας",
+  "fieldSectionTitle": "Τίτλος ενότητας",
+  "fieldSectionBody": "Κείμενο",
+  "moveUp": "Πάνω",
+  "moveDown": "Κάτω",
+  "publishVersion": "Δημοσίευση νέας έκδοσης",
+  "publishVersionBody": "Όλα τα μέλη θα πρέπει να αποδεχτούν ξανά τον κανονισμό.",
+  "fieldVersion": "Έκδοση (π.χ. 2.0)",
+  "rulesEditHint": "Οι αλλαγές εδώ διορθώνουν την τρέχουσα έκδοση. Για να ξαναζητηθεί αποδοχή από όλους, δημοσίευσε νέα έκδοση.",
+  "versionPublished": "Δημοσιεύτηκε η έκδοση {version}",
+  "@versionPublished": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "yellowsSetting": "Κίτρινες κάρτες για τιμωρία",
+  "yellowsSettingHint": "Μετά από τόσες κίτρινες ο παίκτης χάνει τον επόμενο αγώνα.",
+  "details": "Λεπτομέρειες",
+  "tabSchedule": "Πρόγραμμα",
+  "tabNext": "Επόμενη",
+  "tabExercises": "Ασκήσεις",
+  "tabPlayers": "Παίκτες",
+  "tabMyStats": "Στατιστικά",
+  "viewWeek": "Εβδομάδα",
+  "viewMonth": "Μήνες",
+  "weekRange": "{start} – {end}",
+  "@weekRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "thisWeek": "Αυτή η εβδομάδα",
+  "noSessionsThisWeek": "Καμία προπόνηση αυτή την εβδομάδα",
+  "weeklyTemplates": "Εβδομαδιαίο πρόγραμμα",
+  "templateNew": "Νέα σταθερή προπόνηση",
+  "templateEdit": "Επεξεργασία σταθερής προπόνησης",
+  "fieldWeekday": "Ημέρα",
+  "fieldValidFrom": "Ισχύει από",
+  "fieldValidTo": "Ισχύει έως (προαιρετικά)",
+  "templateActive": "Ενεργή",
+  "noTemplates": "Δεν έχεις ορίσει σταθερές προπονήσεις. Πρόσθεσε π.χ. Δευτέρα 19:30.",
+  "generateSchedule": "Δημιουργία προγράμματος",
+  "generateScheduleBody": "Δημιουργούνται οι προπονήσεις για τις σταθερές ημέρες στο διάστημα που θα επιλέξεις. Όσες υπάρχουν ήδη (ή έχεις μεταφέρει/ακυρώσει/διαγράψει) δεν αλλάζουν.",
+  "generatedCount": "{count, plural, =0{Δεν χρειάστηκε νέα προπόνηση} =1{Δημιουργήθηκε 1 προπόνηση} other{Δημιουργήθηκαν {count} προπονήσεις}}",
+  "@generatedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moveSession": "Μεταφορά",
+  "moveSessionTitle": "Μεταφορά προπόνησης",
+  "movedFrom": "Μεταφέρθηκε από {date}",
+  "@movedFrom": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelReasonTitle": "Ακύρωση προπόνησης",
+  "cancelReasonField": "Αιτία (θα τη δουν οι παίκτες)",
+  "cancelledWithReason": "Ακυρώθηκε: {reason}",
+  "@cancelledWithReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "playersNotified": "Οι παίκτες ενημερώθηκαν με ανακοίνωση",
+  "sessionPlan": "Πλάνο προπόνησης",
+  "planNotPublished": "Το πλάνο δεν έχει δημοσιευτεί ακόμα",
+  "planEmpty": "Δεν υπάρχουν ασκήσεις στο πλάνο",
+  "addExercise": "Προσθήκη άσκησης",
+  "copyPlan": "Αντιγραφή πλάνου από προηγούμενη",
+  "noPreviousPlans": "Δεν βρέθηκε προηγούμενη προπόνηση με πλάνο",
+  "planTotal": "Σύνολο {planned} από {length} λεπτά",
+  "@planTotal": {
+    "placeholders": {
+      "planned": {
+        "type": "int"
+      },
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "planTooLong": "Το πλάνο ξεπερνά τη διάρκεια της προπόνησης",
+  "publishPlan": "Δημοσίευση στους παίκτες",
+  "planPublishedBadge": "Δημοσιευμένο",
+  "planDraftBadge": "Πρόχειρο",
+  "expectedPlayers": "Αναμένονται {count}",
+  "@expectedPlayers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "needsPlayers": "Χρειάζεται {min}+, αναμένονται {expected}",
+  "@needsPlayers": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "expected": {
+        "type": "int"
+      }
+    }
+  },
+  "tooManyPlayers": "Έως {max} παίκτες, αναμένονται {expected}",
+  "@tooManyPlayers": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      },
+      "expected": {
+        "type": "int"
+      }
+    }
+  },
+  "alternatives": "Εναλλακτικές:",
+  "minutesShort": "{count}΄",
+  "@minutesShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationOverride": "Διάρκεια (λεπτά)",
+  "planNotes": "Σημειώσεις",
+  "noNextSession": "Δεν υπάρχει επόμενη προπόνηση",
+  "exerciseNew": "Νέα άσκηση",
+  "exerciseEdit": "Επεξεργασία άσκησης",
+  "exerciseSearch": "Αναζήτηση άσκησης",
+  "allCategories": "Όλες",
+  "noExercises": "Δεν υπάρχουν ασκήσεις ακόμα",
+  "showArchived": "Εμφάνιση αρχειοθετημένων",
+  "archived": "Αρχειοθετημένη",
+  "archive": "Αρχειοθέτηση",
+  "unarchive": "Επαναφορά από αρχείο",
+  "exerciseArchivedInstead": "Η άσκηση χρησιμοποιείται σε πλάνα, οπότε αρχειοθετήθηκε αντί να διαγραφεί",
+  "fieldExerciseName": "Όνομα άσκησης",
+  "fieldCategory": "Κατηγορία",
+  "fieldDescription": "Πώς γίνεται",
+  "fieldPurpose": "Γιατί την κάνουμε",
+  "fieldBenefits": "Πού μας βοηθάει",
+  "fieldDuration": "Διάρκεια (λεπτά)",
+  "fieldMinPlayers": "Ελάχιστοι παίκτες",
+  "fieldMaxPlayers": "Μέγιστοι (προαιρετικά)",
+  "fieldIntensity": "Ένταση",
+  "fieldEquipment": "Εξοπλισμός",
+  "fieldMedia": "Βίντεο ή εικόνα",
+  "mediaNone": "Κανένα",
+  "mediaYoutube": "YouTube",
+  "mediaImage": "Εικόνα",
+  "fieldYoutubeUrl": "Σύνδεσμος YouTube",
+  "invalidYoutube": "Δεν είναι έγκυρος σύνδεσμος YouTube",
+  "pickImage": "Επιλογή εικόνας",
+  "changeImage": "Αλλαγή εικόνας",
+  "imageRequired": "Επίλεξε μια εικόνα",
+  "watchOnYoutube": "Δες το στο YouTube",
+  "players": "{min}–{max} παίκτες",
+  "@players": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "intensityLow": "Χαμηλή",
+  "intensityMedium": "Μέτρια",
+  "intensityHigh": "Υψηλή",
+  "catWarmup": "Προθέρμανση",
+  "catTechnique": "Τεχνική",
+  "catTactics": "Τακτική",
+  "catFitness": "Φυσική κατάσταση",
+  "catSetPieces": "Στημένες φάσεις",
+  "catGoalkeepers": "Τερματοφύλακες",
+  "catCooldown": "Αποθεραπεία",
+  "playersViewSession": "Προπόνηση",
+  "playersViewPlayers": "Παίκτες",
+  "playersViewTeam": "Ομάδα",
+  "comingList": "Έρχονται",
+  "notComingList": "Δεν έρχονται",
+  "noReplyList": "Χωρίς απάντηση",
+  "reminderTitle": "Υπενθύμιση προπόνησης",
+  "reminderBody": "Δήλωσε αν θα έρθεις στην προπόνηση της {date}.",
+  "@reminderBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderPosted": "Η υπενθύμιση δημοσιεύτηκε ως ανακοίνωση",
+  "sortByName": "Όνομα",
+  "sortBySeason": "Σεζόν %",
+  "sortByLast4": "4 εβδ. %",
+  "statSeason": "Σεζόν",
+  "statLast4": "Τελευταίες 4 εβδομάδες",
+  "statStreak": "Σερί παρουσιών",
+  "statLastAbsence": "Τελευταία απουσία",
+  "statResponseRate": "Απαντά εγκαίρως",
+  "statNoShows": "Είπε ναι, δεν ήρθε",
+  "statMatchesPlayed": "Αγώνες που έπαιξε",
+  "attendedOfTotal": "{attended}/{total}",
+  "@attendedOfTotal": {
+    "placeholders": {
+      "attended": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noStatsYet": "Δεν υπάρχουν ακόμα ολοκληρωμένες προπονήσεις αυτή τη σεζόν",
+  "teamAverage": "Μέση προσέλευση ανά προπόνηση",
+  "weeklyTrend": "Πορεία ανά εβδομάδα",
+  "byWeekday": "Ανά ημέρα",
+  "leaderboard": "Πρώτοι σε παρουσίες",
+  "atRisk": "Σε κίνδυνο (<50% στις 4 εβδομάδες)",
+  "nobodyAtRisk": "Κανείς σε κίνδυνο 👍",
+  "percent": "{value}%",
+  "@percent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "notAPlayerStats": "Τα στατιστικά αφορούν μόνο παίκτες με αριθμό φανέλας.",
+  "rsvpLate": "Θα αργήσω",
+  "lateEtaTitle": "Τι ώρα περίπου θα έρθεις;",
+  "lateEtaSkip": "Χωρίς ώρα",
+  "lateEtaShort": "περίπου στις {time}",
+  "@lateEtaShort": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "absenceTitle": "Γιατί δεν μπορείς;",
+  "reasonInjury": "Τραυματισμός",
+  "reasonWork": "Δουλειά",
+  "reasonSchool": "Σχολή",
+  "reasonPersonal": "Προσωπικό",
+  "reasonOther": "Άλλο",
+  "absenceComment": "Σχόλιο (προαιρετικά)",
+  "absenceVisibleTo": "Τον λόγο τον βλέπουν μόνο ο προπονητής και ο διαχειριστής.",
+  "rsvpLocked": "Οι απαντήσεις έκλεισαν {hours} ώρες πριν την έναρξη. Επικοινώνησε με τον προπονητή.",
+  "@rsvpLocked": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "answerYes": "Έρχομαι",
+  "answerLate": "Αργώ",
+  "answerNo": "Δεν έρχομαι",
+  "answerNone": "Δεν απάντησα",
+  "myAnswer": "Η απάντησή μου",
+  "whatToBring": "Τι να φέρω",
+  "fieldBringNotes": "Τι να φέρουν οι παίκτες",
+  "planComing": "Το πλάνο θα ανακοινωθεί από τον προπονητή",
+  "countdownHours": "{count, plural, =1{σε 1 ώρα} other{σε {count} ώρες}}",
+  "@countdownHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addToCalendar": "Στο ημερολόγιο",
+  "exportAllIcs": "Όλο το πρόγραμμα στο ημερολόγιο",
+  "icsCopied": "Το ημερολόγιο αντιγράφηκε. Επικόλλησέ το σε αρχείο .ics.",
+  "icsDownloaded": "Κατέβηκε το αρχείο ημερολογίου",
+  "usedInSessions": "Σε ποιες προπονήσεις",
+  "notInUpcoming": "Δεν είναι στο πλάνο επόμενης προπόνησης",
+  "teamComparison": "Ομάδα: {value}",
+  "@teamComparison": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "bestStreak": "Καλύτερο σερί",
+  "mySeason": "Η σεζόν μου",
+  "legendPresent": "Παρών",
+  "legendAbsent": "Απών",
+  "legendExcused": "Δικαιολογημένη",
+  "legendCancelled": "Ακυρώθηκε",
+  "legendUpcoming": "Επόμενη",
+  "myGoalsAssists": "Γκολ / ασίστ",
+  "badgesTitle": "Διακρίσεις",
+  "badgeStreak10": "10 στη σειρά",
+  "badgeFullMonth": "100% τον μήνα",
+  "badgeAlwaysAnswers": "Πάντα ενημερώνει",
+  "badgeIronMan": "30 παρουσίες",
+  "noBadgesYet": "Οι διακρίσεις έρχονται με τις παρουσίες σου",
+  "rsvpLockSetting": "Κλείσιμο απαντήσεων",
+  "rsvpLockHint": "Πόσες ώρες πριν την προπόνηση κλείνουν οι απαντήσεις των παικτών.",
+  "hoursValue": "{count} ώρες",
+  "@hoursValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lockNeeds0007": "Χρειάζεται το SQL 0007 στο Supabase.",
+  "watchVideo": "Δες το βίντεο",
+  "playerProfileTitle": "Προφίλ παίκτη",
+  "myPlayerCard": "Η κάρτα μου",
+  "heightLabel": "Ύψος",
+  "weightLabel": "Βάρος",
+  "heightUnit": "εκ.",
+  "weightUnit": "κιλά",
+  "preferredFootLabel": "Καλό πόδι",
+  "footRight": "Δεξί",
+  "footLeft": "Αριστερό",
+  "footBoth": "Και τα δύο",
+  "memberSinceLabel": "Στην ομάδα από",
+  "yearsAtClub": "{count, plural, =0{λιγότερο από 1 χρόνο} =1{1 χρόνος} other{{count} χρόνια}}",
+  "@yearsAtClub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "positionsTitle": "Θέσεις",
+  "favouritePositions": "Αγαπημένες θέσεις",
+  "alternativePositions": "Εναλλακτικές θέσεις",
+  "noPositionsSet": "Καμία",
+  "playerStatsTitle": "Στατιστικά",
+  "seasonLabel": "Σεζόν {season}",
+  "@seasonLabel": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "allTimeLabel": "Σύνολο",
+  "statAssists": "Ασίστ",
+  "goalsPerMatch": "Γκολ ανά αγώνα",
+  "goalContributions": "Συμμετοχές σε γκολ",
+  "yellowCards": "Κίτρινες κάρτες",
+  "redCards": "Κόκκινες κάρτες",
+  "editPlayerProfile": "Επεξεργασία προφίλ",
+  "addPhoto": "Προσθήκη φωτογραφίας",
+  "changePhoto": "Αλλαγή φωτογραφίας",
+  "removePhoto": "Αφαίρεση φωτογραφίας",
+  "photoUpdated": "Η φωτογραφία ενημερώθηκε",
+  "heightInvalid": "Γράψε ύψος από {min} έως {max} εκ.",
+  "@heightInvalid": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "weightInvalid": "Γράψε βάρος από {min} έως {max} κιλά",
+  "@weightInvalid": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "footNotSet": "Δεν ορίστηκε",
+  "pickJoinDate": "Επιλογή ημερομηνίας",
+  "positionsEditHint": "Πάτα μια θέση στο γήπεδο: μία φορά για αγαπημένη, δεύτερη για εναλλακτική, τρίτη για να φύγει.",
+  "clubFieldsCoachOnly": "Τις θέσεις και την ημερομηνία ένταξης τις ορίζει ο προπονητής.",
+  "positionStateFavourite": "αγαπημένη",
+  "positionStateAlternative": "εναλλακτική",
+  "positionStateNone": "δεν έχει επιλεγεί",
+  "posAbbrGoalkeeper": "ΤΦ",
+  "posAbbrCentreBack": "ΚΑ",
+  "posAbbrFullBack": "ΠΑ",
+  "posAbbrDefensiveMidfielder": "ΑΜ",
+  "posAbbrCentralMidfielder": "ΚΜ",
+  "posAbbrAttackingMidfielder": "ΕΜ",
+  "posAbbrWinger": "ΕΞ",
+  "posAbbrStriker": "ΣΦ",
+  "playerNotFound": "Ο παίκτης δεν βρέθηκε",
+  "lineup": "Ενδεκάδα",
+  "lineupEditTitle": "Ενδεκάδα αγώνα",
+  "lineupViewTitle": "Αποστολή αγώνα",
+  "lineupStarting": "Αρχική ενδεκάδα",
+  "lineupSubstitutes": "Αλλαγές",
+  "lineupNotInSquad": "Εκτός αποστολής",
+  "lineupFormation": "Σύστημα",
+  "lineupResetPositions": "Θέσεις συστήματος",
+  "lineupResetPositionsHint": "Οι κάρτες ξαναμπαίνουν στις θέσεις του συστήματος",
+  "lineupPublish": "Δημοσίευση στους παίκτες",
+  "lineupUpdatePublished": "Ενημέρωση δημοσίευσης",
+  "lineupSaveDraft": "Αποθήκευση πρόχειρου",
+  "lineupStatusDraft": "Πρόχειρο · δεν το βλέπουν οι παίκτες",
+  "lineupStatusUnsavedDraft": "Πρόχειρο · μη αποθηκευμένες αλλαγές",
+  "lineupStatusPublished": "Δημοσιευμένη · τη βλέπουν οι παίκτες",
+  "lineupStatusUnpublishedChanges": "Αλλαγές που δεν δημοσιεύτηκαν",
+  "lineupOnPitch": "{count}/11",
+  "@lineupOnPitch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lineupDragHint": "Σύρε μια κάρτα για να τη μετακινήσεις ή άφησέ τη πάνω σε άλλον παίκτη για να αλλάξουν θέση. Γίνεται και με δύο πατήματα: πάτα μια κάρτα και μετά την άλλη.",
+  "lineupAddHint": "Σύρε έναν παίκτη στις αλλαγές ή σε μια κενή θέση, ή πάτα τον για να μπει στις αλλαγές.",
+  "lineupBenchEmpty": "Σύρε παίκτες εδώ",
+  "lineupNobodyOut": "Όλοι οι παίκτες είναι στην αποστολή",
+  "lineupFitFavourite": "Αγαπημένη θέση",
+  "lineupFitAlternative": "Εναλλακτική θέση",
+  "lineupFitOther": "Άλλη θέση",
+  "lineupPitchFull": "Η ενδεκάδα είναι γεμάτη. Άφησε την κάρτα πάνω σε έναν παίκτη για να αλλάξουν.",
+  "lineupPublished": "Η ενδεκάδα δημοσιεύτηκε",
+  "lineupShortTitle": "Λιγότεροι από 11",
+  "lineupShortBody": "Η αρχική ενδεκάδα έχει {count} παίκτες. Να δημοσιευτεί έτσι;",
+  "@lineupShortBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lineupDiscardTitle": "Να χαθούν οι αλλαγές;",
+  "lineupDiscardBody": "Η ενδεκάδα έχει αλλαγές που δεν αποθηκεύτηκαν.",
+  "lineupDiscard": "Έξοδος χωρίς αποθήκευση",
+  "lineupYouStart": "Είσαι στην αρχική ενδεκάδα",
+  "lineupYouSub": "Είσαι στις αλλαγές",
+  "lineupYouOut": "Δεν είσαι στην αποστολή αυτή τη φορά",
+  "lineupYourPosition": "Θέση: {position}",
+  "@lineupYourPosition": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "lineupNoPitch": "Ο προπονητής ανακοίνωσε την αποστολή χωρίς αρχική ενδεκάδα.",
+  "lineupSquadTitle": "Αποστολή",
+  "lineupSee": "Δες την αποστολή",
+  "lineupCaptainAbbr": "Κ",
+  "cupPhaseA": "Α΄ φάση",
+  "cupPhaseB": "Β΄ φάση",
+  "cupFinalFour": "Final 4",
+  "cupTable": "Βαθμολογία Κυπέλλου",
+  "cupTableHint": "Α΄ και Β΄ φάση μαζί, ένας γύρος. Οι 3 πρώτοι πάνε στο Final 4.",
+  "cupOurMatches": "Οι αγώνες μας",
+  "cupOtherResults": "Υπόλοιποι αγώνες",
+  "cupNoMatchesInPhase": "Δεν υπάρχουν αγώνες σε αυτή τη φάση",
+  "finalFourSeeded": "Ήδη στο Final 4",
+  "finalFourPlace": "{position}ος βαθμολογίας",
+  "@finalFourPlace": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "finalFourTbd": "Θα κριθεί",
+  "finalFourProvisional": "Με βάση την τρέχουσα βαθμολογία, μέχρι να τελειώσει η Β΄ φάση.",
+  "fieldCupPhase": "Φάση",
+  "manageCup": "Κύπελλο",
+  "cupResultNew": "Νέο αποτέλεσμα",
+  "cupResultEdit": "Αποτέλεσμα",
+  "fieldHomeTeam": "Γηπεδούχος",
+  "fieldAwayTeam": "Φιλοξενούμενος",
+  "fieldHomeScore": "Γκολ γηπεδούχου",
+  "fieldAwayScore": "Γκολ φιλοξενούμενου",
+  "cupResultsHint": "Εδώ γράφεις τους αγώνες ανάμεσα σε άλλες ομάδες. Τους δικούς μας αγώνες τους γράφεις στους Αγώνες, με φάση Κυπέλλου. Από όλα μαζί βγαίνει αυτόματα η βαθμολογία.",
+  "finalFourSeedField": "Ομάδα που είναι ήδη στο Final 4",
+  "noneOption": "Καμία",
+  "cupSameTeam": "Διάλεξε δύο διαφορετικές ομάδες",
+  "cupScoreBoth": "Γράψε και τα δύο σκορ ή κανένα",
+  "noCupResults": "Δεν υπάρχουν αποτελέσματα ακόμα",
+  "navEquipment": "Εξοπλισμός",
+  "equipmentByPlayer": "Ανά παίκτη",
+  "equipmentByItem": "Ανά είδος",
+  "equipmentItems": "Είδη εξοπλισμού",
+  "equipmentItemNew": "Νέο είδος",
+  "equipmentItemEdit": "Επεξεργασία είδους",
+  "equipmentItemName": "Όνομα (π.χ. Αντιανεμικό, Τσάντα)",
+  "equipmentItemDescription": "Περιγραφή (προαιρετικά)",
+  "equipmentItemArchived": "Το είδος το έχουν πάρει παίκτες, οπότε κρατήθηκε ως «Δεν δίνεται πια».",
+  "equipmentArchivedBadge": "Δεν δίνεται πια",
+  "equipmentArchivedSection": "Δεν δίνονται πια",
+  "equipmentRestore": "Επαναφορά",
+  "equipmentNoItems": "Δεν υπάρχουν είδη ακόμα. Πρόσθεσε το πρώτο, π.χ. «Τσάντα».",
+  "equipmentNoItemsCoach": "Ο διαχειριστής δεν έχει προσθέσει είδη εξοπλισμού ακόμα.",
+  "equipmentMineEmpty": "Δεν έχει καταχωριστεί εξοπλισμός για σένα ακόμα.",
+  "equipmentNone": "Δεν έχει πάρει τίποτα ακόμα",
+  "equipmentGive": "Παράδοση",
+  "equipmentGiveTitle": "Παράδοση εξοπλισμού",
+  "equipmentEditIssue": "Επεξεργασία παράδοσης",
+  "equipmentFieldItem": "Είδος",
+  "equipmentFieldPlayers": "Παίκτες",
+  "equipmentFieldSize": "Νούμερο (π.χ. M, XL, 42)",
+  "equipmentFieldQuantity": "Ποσότητα",
+  "equipmentFieldGivenOn": "Ημερομηνία παράδοσης",
+  "equipmentFieldNote": "Σημείωση (προαιρετικά)",
+  "equipmentPickAtLeastOne": "Διάλεξε τουλάχιστον έναν παίκτη",
+  "equipmentSelectAll": "Όλοι",
+  "equipmentSelectNone": "Κανένας",
+  "equipmentGivenOn": "Δόθηκε {date}",
+  "@equipmentGivenOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "equipmentReturnedOn": "Επιστράφηκε {date}",
+  "@equipmentReturnedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "equipmentMarkReturned": "Το επέστρεψε",
+  "equipmentUndoReturn": "Το έχει ακόμα",
+  "equipmentHasNow": "Έχει τώρα",
+  "equipmentReturnedSection": "Επιστράφηκαν",
+  "equipmentSearch": "Αναζήτηση παίκτη",
+  "equipmentCount": "{count, plural, =0{Τίποτα} =1{1 είδος} other{{count} είδη}}",
+  "@equipmentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "equipmentHolders": "{count, plural, =0{Δεν το έχει κανείς} =1{Το έχει 1 παίκτης} other{Το έχουν {count} παίκτες}}",
+  "@equipmentHolders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "equipmentGivenToCount": "{count, plural, =1{Καταχωρίστηκε για 1 παίκτη} other{Καταχωρίστηκε για {count} παίκτες}}",
+  "@equipmentGivenToCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchAttendance": "Συμμετοχή στον αγώνα",
+  "matchRsvpDeadline": "Απάντησε έως {when}",
+  "@matchRsvpDeadline": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "matchRsvpLocked": "Οι απαντήσεις έκλεισαν {hours} ώρες πριν τη σέντρα. Επικοινώνησε με τον προπονητή.",
+  "@matchRsvpLocked": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "matchRsvpPrompt": "Θα έρθεις; Πάτα για να απαντήσεις",
+  "matchMyAnswer": "Η απάντησή σου: {answer}",
+  "@matchMyAnswer": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "attendancePrivateNote": "Μόνο ο προπονητής, η διοίκηση και ο αρχηγός βλέπουν ποιος έρχεται.",
+  "attendanceNames": "Ονόματα",
+  "leagueCountTitle": "Μέτρηση από εδώ και πέρα",
+  "leagueCountOffHint": "Τώρα η βαθμολογία γράφεται όλη με το χέρι. Άναψέ το για να βάλεις αρχικούς βαθμούς (π.χ. μετά τον 1ο γύρο) και να προστίθενται μόνα τους τα νέα αποτελέσματα.",
+  "leagueCountOnHint": "Οι αριθμοί παρακάτω είναι η αρχική βαθμολογία. Οι αγώνες πρωταθλήματος μετά την ημερομηνία προστίθενται μόνοι τους: οι δικοί μας από τους Αγώνες, των άλλων ομάδων από τις αγωνιστικές πιο κάτω.",
+  "leagueCountedUntil": "Η αρχική βαθμολογία μετράει αγώνες έως",
+  "leagueBaselineHeader": "Αρχική βαθμολογία",
+  "leagueResultTooEarly": "Η ημερομηνία είναι μέσα στην αρχική βαθμολογία: τα ματς θα φαίνονται στα αποτελέσματα, αλλά δεν θα ξαναμετρήσουν στους βαθμούς.",
+  "leagueTablePreview": "Η βαθμολογία όπως τη βλέπουν όλοι",
+  "fieldPlayed": "Αγώνες",
+  "fieldPoints": "Βαθμοί",
+  "playedTooFew": "Λιγότεροι από Ν + Ι + Η",
+  "standingBreakdownHint": "Αν δεν ξέρεις νίκες, ισοπαλίες, ήττες και γκολ, άφησέ τα 0 και γράψε μόνο αγώνες και βαθμούς.",
+  "leagueRoundsHeader": "Αγωνιστικές",
+  "leagueRoundNew": "Νέα αγωνιστική",
+  "leagueRoundEdit": "Αλλαγή",
+  "leagueRoundsHint": "Φτιάξε την αγωνιστική με τα ματς των άλλων ομάδων, και χωρίς σκορ αν δεν έχουν παιχτεί ακόμα. Όταν παιχτούν, πάτα πάνω σε κάθε ματς, γράψε το σκορ και πάτα Αποθήκευση: οι βαθμοί μπαίνουν μόνοι τους. Με το «Αλλαγή» αλλάζεις όλη την αγωνιστική.",
+  "leagueRoundAddMatch": "Προσθήκη ματς",
+  "leagueRoundTeamTwice": "Η ομάδα παίζει ήδη σε άλλο ματς",
+  "leagueRoundEmpty": "Βάλε τουλάχιστον ένα ματς",
+  "leagueRoundMatch": "Ματς {n}",
+  "@leagueRoundMatch": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roundLabelDefault": "{n}η αγωνιστική",
+  "@roundLabelDefault": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roundResults": "Αποτελέσματα αγωνιστικής",
+  "roundMatchHeader": "ΑΓΩΝΑΣ",
+  "roundScoreHeader": "ΣΚΟΡ",
+  "scoreEditTitle": "Σκορ αγώνα",
+  "scoreEditHint": "Άφησε και τα δύο κενά αν ο αγώνας δεν έχει παιχτεί. Με την αποθήκευση ενημερώνεται η βαθμολογία.",
+  "scoreEditTapHint": "Πάτα σε ένα ματς για να γράψεις ή να αλλάξεις το σκορ.",
+  "teamViewList": "Προβολή λίστας",
+  "teamViewCards": "Προβολή καρτών",
+  "cardHeightMeters": "{meters} μ",
+  "@cardHeightMeters": {
+    "description": "Height on the player card, e.g. 1,72 μ",
+    "placeholders": {
+      "meters": {
+        "type": "String"
+      }
+    }
+  },
+  "cardWeightKg": "{kg} κ.",
+  "@cardWeightKg": {
+    "placeholders": {
+      "kg": {
+        "type": "int"
+      }
+    }
+  }
+}
