@@ -17,6 +17,9 @@ abstract final class AppTheme {
       onPrimaryContainer: AppColors.white,
       secondary: AppColors.red,
       onSecondary: AppColors.white,
+      // Tonal buttons and chips take a light tint of the club's colour.
+      secondaryContainer: Color.lerp(AppColors.red, AppColors.white, 0.85),
+      onSecondaryContainer: AppColors.text,
       surface: AppColors.white,
       onSurface: AppColors.text,
       onSurfaceVariant: AppColors.muted,

@@ -260,6 +260,10 @@ abstract interface class AnnouncementRepository {
 abstract interface class SettingsRepository {
   Future<ClubSettings> fetchSettings();
   Future<void> saveSettings(ClubSettings settings);
+
+  /// The signed-in member's app colour among the club's kit colours
+  /// ([ClubPalette.hex]), or null for the club default.
+  Future<void> setMyAppColor(String? hex);
 }
 
 /// A write that failed, with a message for the user (already translated by

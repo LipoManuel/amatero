@@ -12,6 +12,7 @@ class ClubInfo {
     this.shortName,
     this.homeGround,
     this.colors,
+    this.appColor,
   });
 
   final String id;
@@ -22,6 +23,20 @@ class ClubInfo {
 
   /// The club's colours as the union wrote them, e.g. «Κόκκινο-μαύρο».
   final String? colors;
+
+  /// The member's own choice among [ClubPalette.options] (main colour as
+  /// RRGGBB), or null for the club's default.
+  final String? appColor;
+
+  ClubInfo withAppColor(String? value) => ClubInfo(
+    id: id,
+    name: name,
+    unionId: unionId,
+    shortName: shortName,
+    homeGround: homeGround,
+    colors: colors,
+    appColor: value,
+  );
 
   /// Up to three letters for the round badge.
   String get initials => clubInitials(shortName ?? name);
@@ -55,23 +70,63 @@ String clubInitials(String name) {
 }
 
 extension on String {
-  String get characters3 => (length <= 3 ? this : substring(0, 3)).toUpperCase();
+  String get characters3 =>
+      (length <= 3 ? this : substring(0, 3)).toUpperCase();
 }
 
 /// The app's main and accent colours, taken from the club's colours.
 class ClubPalette {
-  const ClubPalette(this.primary, this.accent);
+  const ClubPalette(this.primary, this.accent, {this.name = ''});
 
   /// Amatero green with a red accent, before a club is loaded.
   static const fallback = ClubPalette(Color(0xFF0B3D2E), Color(0xFFE00000));
 
-  static ClubPalette get current =>
-      ClubPalette.fromText(currentClub.value?.colors) ?? fallback;
+  static ClubPalette get current {
+    final club = currentClub.value;
+    final options = ClubPalette.options(club?.colors);
+    if (options.isEmpty) return fallback;
+    return options.firstWhere(
+      (o) => o.hex == club?.appColor,
+      orElse: () => options.first,
+    );
+  }
 
   final Color primary;
   final Color accent;
 
+  /// «Κόκκινο», «Σκούρο κόκκινο»… for the colour picker.
+  final String name;
+
+  /// The main colour as RRGGBB, as stored in club_members.app_color.
+  String get hex => (primary.toARGB32() & 0xFFFFFF)
+      .toRadixString(16)
+      .padLeft(6, '0')
+      .toUpperCase();
+
   Color get primaryDark => Color.lerp(primary, const Color(0xFF000000), 0.35)!;
+
+  static const _names = <String, String>{
+    'κοκκιν': 'Κόκκινο',
+    'μπορντ': 'Μπορντό',
+    'βυσσιν': 'Βυσσινί',
+    'πορτοκαλ': 'Πορτοκαλί',
+    'κιτριν': 'Κίτρινο',
+    'χρυσ': 'Χρυσό',
+    'πρασιν': 'Πράσινο',
+    'λαχαν': 'Λαχανί',
+    'γαλαζ': 'Γαλάζιο',
+    'σιελ': 'Σιέλ',
+    'μπλε': 'Μπλε',
+    'κυαν': 'Κυανό',
+    'μωβ': 'Μωβ',
+    'ροζ': 'Ροζ',
+    'καφε': 'Καφέ',
+    'γκρι': 'Γκρι',
+    'ασημ': 'Ασημί',
+    'μαυρ': 'Μαύρο',
+    'λευκ': 'Λευκό',
+    'ασπρ': 'Λευκό',
+  };
 
   static const _named = <String, Color>{
     'κοκκιν': Color(0xFFC8102E),
@@ -106,12 +161,62 @@ class ClubPalette {
       .replaceAll('ύ', 'υ')
       .replaceAll('ώ', 'ω');
 
-  static Color? _colour(String word) {
+  static String? _key(String word) {
     final w = _plain(word.trim());
-    for (final e in _named.entries) {
-      if (w.startsWith(e.key) || w.contains(e.key)) return e.value;
+    for (final k in _named.keys) {
+      if (w.contains(k)) return k;
     }
     return null;
+  }
+
+  static Color? _colour(String word) => _named[_key(word)];
+
+  static List<String> _keys(String text) => [
+    for (final part in text.split(RegExp(r'[-–/,&+]| και '))) ?_key(part),
+  ];
+
+  /// What a member may pick: the club default first, then each kit colour
+  /// as the main colour, in its normal and darker shade. Light colours
+  /// (white, yellow…) can't carry white text, so they only appear as the
+  /// second colour.
+  static List<ClubPalette> options(String? text) {
+    final base = fromText(text);
+    if (base == null) return const [];
+    final keys = _keys(text!);
+    String nameOf(Color c) {
+      for (final k in keys) {
+        if (_named[k] == c) return _names[k]!;
+      }
+      return 'Χρώμα ομάδας';
+    }
+
+    final out = <ClubPalette>[
+      ClubPalette(base.primary, base.accent, name: nameOf(base.primary)),
+    ];
+    void add(ClubPalette p) {
+      if (out.every((o) => o.hex != p.hex)) out.add(p);
+    }
+
+    for (final k in keys) {
+      final c = _named[k]!;
+      if (_light(c)) continue;
+      final others = [
+        for (final o in keys)
+          if (o != k && _named[o]!.computeLuminance() <= 0.8) _named[o]!,
+      ];
+      final accent = others.isEmpty ? c : others.first;
+      add(ClubPalette(c, accent, name: _names[k]!));
+      if (k != 'μαυρ') {
+        add(
+          ClubPalette(
+            Color.lerp(c, const Color(0xFF000000), 0.35)!,
+            accent,
+            name: 'Σκούρο ${_names[k]!.toLowerCase()}',
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   static bool _light(Color c) => c.computeLuminance() > 0.35;
@@ -121,8 +226,7 @@ class ClubPalette {
   static ClubPalette? fromText(String? text) {
     if (text == null || text.trim().isEmpty) return null;
     final found = [
-      for (final part in text.split(RegExp(r'[-–/,&+]| και ')))
-        ?_colour(part),
+      for (final part in text.split(RegExp(r'[-–/,&+]| και '))) ?_colour(part),
     ];
     if (found.isEmpty) return null;
     var main = found.first;

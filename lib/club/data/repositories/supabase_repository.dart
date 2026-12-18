@@ -89,7 +89,7 @@ class SupabaseRepository implements Backend {
         .eq('active', true)
         .maybeSingle();
     if (row == null) return null;
-    await _loadClub(row['club_id'] as String);
+    await _loadClub(row['club_id'] as String, appColor: row['app_color'] as String?);
     final stats = await _client
         .from('club_member_stats')
         .select()
@@ -104,8 +104,14 @@ class SupabaseRepository implements Backend {
   }
 
   /// The member's Amatero club (clubs is public in Amatero).
-  Future<void> _loadClub(String clubId) async {
-    if (currentClub.value?.id == clubId) return;
+  Future<void> _loadClub(String clubId, {String? appColor}) async {
+    final loaded = currentClub.value;
+    if (loaded?.id == clubId) {
+      if (loaded!.appColor != appColor) {
+        currentClub.value = loaded.withAppColor(appColor);
+      }
+      return;
+    }
     final club = await _client
         .from('clubs')
         .select('id, name, short_name, union_id, home_ground, colors')
@@ -118,6 +124,7 @@ class SupabaseRepository implements Backend {
       unionId: club['union_id'] as String,
       homeGround: club['home_ground'] as String?,
       colors: club['colors'] as String?,
+      appColor: appColor,
     );
   }
 
@@ -128,10 +135,13 @@ class SupabaseRepository implements Backend {
     if (id == null) throw const AppFailure('Δεν είστε συνδεδεμένος.');
     final row = await _client
         .from('club_members')
-        .select('club_id')
+        .select('club_id, app_color')
         .eq('id', id)
         .single();
-    await _loadClub(row['club_id'] as String);
+    await _loadClub(
+      row['club_id'] as String,
+      appColor: row['app_color'] as String?,
+    );
     return currentClub.value!;
   }
 
@@ -1363,6 +1373,18 @@ class SupabaseRepository implements Backend {
   Future<void> deleteAnnouncement(String announcementId) => _write(
     () => _client.from('club_announcements').delete().eq('id', announcementId),
   );
+
+  @override
+  Future<void> setMyAppColor(String? hex) => _write(() async {
+    final id = _userId;
+    final club = currentClub.value;
+    if (id == null || club == null) return;
+    await _client
+        .from('club_members')
+        .update({'app_color': hex})
+        .eq('id', id);
+    currentClub.value = club.withAppColor(hex);
+  });
 
   @override
   Future<void> saveSettings(ClubSettings settings) => _write(

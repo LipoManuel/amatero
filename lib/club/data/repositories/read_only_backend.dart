@@ -363,6 +363,10 @@ class ReadOnlyBackend implements Backend {
   @override
   Future<void> saveSettings(ClubSettings settings) => _refuse();
 
+  // The colour is a personal display choice; a spectator writes nothing.
+  @override
+  Future<void> setMyAppColor(String? hex) => _refuse();
+
   @override
   Future<void> saveTemplate(TrainingTemplate template) => _refuse();
 

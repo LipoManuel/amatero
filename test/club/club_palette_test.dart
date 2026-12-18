@@ -26,6 +26,34 @@ void main() {
     expect(p.primary.computeLuminance(), lessThan(0.35));
   });
 
+  test('options: club default first, then kit colours and dark shades', () {
+    final names = ClubPalette.options('Κόκκινο-μαύρο').map((o) => o.name);
+    expect(names, ['Κόκκινο', 'Σκούρο κόκκινο', 'Μαύρο']);
+  });
+
+  test('options never put a light colour behind white text', () {
+    final names = ClubPalette.options('Κίτρινο-μαύρο').map((o) => o.name);
+    expect(names, ['Μαύρο']);
+    expect(ClubPalette.options('Μπλε-λευκό').map((o) => o.name), [
+      'Μπλε',
+      'Σκούρο μπλε',
+    ]);
+  });
+
+  test('the member choice is used only when it is a club colour', () {
+    currentClub.value = const ClubInfo(
+      id: 'c',
+      name: 'Α.Ο. Δοκιμή',
+      unionId: 'u',
+      colors: 'Κόκκινο-μαύρο',
+      appColor: '111111',
+    );
+    expect(ClubPalette.current.name, 'Μαύρο');
+    currentClub.value = currentClub.value!.withAppColor('00FF00');
+    expect(ClubPalette.current.name, 'Κόκκινο');
+    currentClub.value = null;
+  });
+
   test('unknown text keeps the default', () {
     expect(ClubPalette.fromText('—'), isNull);
     expect(ClubPalette.fromText(null), isNull);

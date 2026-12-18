@@ -1088,6 +1088,9 @@ class MockRepository implements Backend {
   Future<ClubSettings> fetchSettings() async => _settings;
 
   @override
+  Future<void> setMyAppColor(String? hex) async {}
+
+  @override
   Future<void> saveSettings(ClubSettings settings) async =>
       _settings = settings;
 

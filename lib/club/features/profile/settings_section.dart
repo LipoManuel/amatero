@@ -11,6 +11,7 @@ import '../../shared/widgets/common.dart';
 import '../../shared/widgets/language_toggle.dart';
 import '../rules/rules_providers.dart';
 import '../auth/set_password_screen.dart';
+import 'app_colour_tile.dart';
 import 'settings_providers.dart';
 
 class SettingsSection extends ConsumerWidget {
@@ -39,6 +40,7 @@ class SettingsSection extends ConsumerWidget {
         ),
         onTap: () => context.push(AppRoutes.rules),
       ),
+      const AppColourTile(),
       SwitchListTile(
         secondary: const Icon(Icons.notifications_outlined),
         title: Text(l.notifications),

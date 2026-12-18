@@ -25,7 +25,7 @@ class ClubApp extends ConsumerWidget {
     return ValueListenableBuilder<ClubInfo?>(
       valueListenable: currentClub,
       builder: (context, club, _) => KeyedSubtree(
-        key: ValueKey(club?.id),
+        key: ValueKey('${club?.id}-${club?.appColor}'),
         child: _app(context, ref),
       ),
     );
