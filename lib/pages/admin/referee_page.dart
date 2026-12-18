@@ -118,7 +118,20 @@ class _RefereeDashboardState extends State<RefereeDashboard> {
                       const SizedBox(height: 8),
                       Text([_when(m.kickoff), if (m.venue?.isNotEmpty == true) m.venue!].join(' · '),
                           textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 6),
+                      Text(
+                          [
+                            'Ρόλος: ${crewRoles[m.myRole]}',
+                            if (m.doctor?.isNotEmpty == true) 'Γιατρός: ${m.doctor}',
+                            if (m.observer?.isNotEmpty == true) 'Παρατηρητής: ${m.observer}',
+                          ].join(' · '),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 12),
+                      if (!m.isReferee && !m.isFinal)
+                        const Text('Το φύλλο αγώνα το συμπληρώνει ο διαιτητής του αγώνα.',
+                            textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 13))
+                      else
                       Align(
                         alignment: Alignment.center,
                         child: FilledButton.icon(
@@ -178,7 +191,7 @@ class _MatchReportPageState extends State<MatchReportPage> {
   late final _notes = TextEditingController(text: widget.match.report['notes'] as String? ?? '');
   bool _busy = false;
 
-  bool get _locked => widget.match.isFinal;
+  bool get _locked => widget.match.isFinal || !widget.match.isReferee;
 
   Map<String, dynamic> get _report => {
         'goals': _goals..sort((a, b) => ((a['minute'] as int?) ?? 0).compareTo((b['minute'] as int?) ?? 0)),

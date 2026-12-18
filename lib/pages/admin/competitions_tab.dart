@@ -1148,9 +1148,9 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   Widget _refereesSection() {
     final urgent = _alerts.where((a) => _overdue(a.$1)).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Ορισμοί διαιτητών', style: display(18, weight: FontWeight.w700)),
+      Text('Ορισμοί διαιτησίας', style: display(18, weight: FontWeight.w700)),
       const SizedBox(height: 4),
-      const Text('Οι διαιτητές ορίζονται ανά αγωνιστική, από το Πρόγραμμα κάθε διοργάνωσης («Ορισμοί διαιτητών»).',
+      const Text('Οι διαιτητές ορίζονται ανά αγωνιστική, από το Πρόγραμμα κάθε διοργάνωσης («Ορισμοί διαιτησίας»).',
           style: TextStyle(color: AppColors.muted)),
       const SizedBox(height: 10),
       AppCard(
@@ -1181,7 +1181,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
               Icon(Icons.check_circle_outline, color: zoneColors['up'], size: 20),
               const SizedBox(width: 8),
               Expanded(
-                  child: Text('Όλοι οι αγώνες των επόμενων ${_deadline + 7} ημερών έχουν διαιτητή.',
+                  child: Text('Όλοι οι αγώνες των επόμενων ${_deadline + 7} ημερών έχουν διαιτητή και βοηθούς.',
                       style: const TextStyle(color: AppColors.muted))),
             ])
           else ...[
@@ -1191,8 +1191,8 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
               Expanded(
                 child: Text(
                     urgent > 0
-                        ? '$urgent ${urgent == 1 ? 'αγώνας είναι' : 'αγώνες είναι'} μέσα στην προθεσμία χωρίς διαιτητή'
-                        : '${_alerts.length} ${_alerts.length == 1 ? 'αγώνας' : 'αγώνες'} των επόμενων ημερών χωρίς διαιτητή',
+                        ? '$urgent ${urgent == 1 ? 'αγώνας είναι' : 'αγώνες είναι'} μέσα στην προθεσμία χωρίς πλήρη τριάδα διαιτησίας'
+                        : '${_alerts.length} ${_alerts.length == 1 ? 'αγώνας' : 'αγώνες'} των επόμενων ημερών χωρίς πλήρη τριάδα διαιτησίας',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
             ]),
@@ -1227,14 +1227,14 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     ]);
   }
 
-  /// Ορισμοί διαιτητών για όλη την αγωνιστική, με αυτόματη πρόταση.
+  /// Ορισμοί τριάδων διαιτησίας για όλη την αγωνιστική, με αυτόματη πρόταση.
   Future<void> _assignRound(String title, List<AdminMatch> ms) async {
     await _ensureRefs();
     final sid = _seasonId;
     if (!mounted || sid == null) return;
     final refs = _refs ?? [];
-    if (refs.isEmpty) {
-      showMessage(context, 'Η Ένωση δεν έχει ακόμα εγκεκριμένους διαιτητές.');
+    if (refs.length < 3) {
+      showMessage(context, 'Χρειάζονται τουλάχιστον 3 εγκεκριμένοι διαιτητές στην Ένωση.');
       return;
     }
     List<RefAssignment> history;
@@ -1246,7 +1246,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     }
     if (!mounted) return;
     final open = ms.where((m) => !m.finished && m.reportStatus == 'none').toList();
-    final pick = {for (final m in open) m.id: m.refereeId};
+    final pick = {for (final m in open) m.id: List<String?>.of(m.crew)};
     final kick = {for (final m in open) m.id: m.kickoff};
     final load = <String, int>{};
     for (final h in history) {
@@ -1257,25 +1257,45 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       return k == null ? 'round' : '${k.year}-${k.month}-${k.day}';
     }
 
-    // Διαιτητής με δεύτερο αγώνα την ίδια μέρα (σε αυτή ή σε άλλη διοργάνωση).
+    // Κάποιος της τριάδας έχει κι άλλον αγώνα την ίδια μέρα (σε αυτή ή σε άλλη διοργάνωση).
     String? clash(String matchId) {
-      final r = pick[matchId];
-      if (r == null) return null;
       final day = dayOf(matchId);
-      final inRound = pick.entries.any((e) => e.key != matchId && e.value == r && dayOf(e.key) == day);
-      final elsewhere = history.any((h) =>
-          h.refereeId == r && !pick.containsKey(h.matchId) && h.kickoff != null && day != 'round' &&
-          '${h.kickoff!.year}-${h.kickoff!.month}-${h.kickoff!.day}' == day);
-      return inRound || elsewhere ? 'Έχει κι άλλον αγώνα την ίδια μέρα' : null;
+      final names = <String>[];
+      for (final r in pick[matchId]!.whereType<String>()) {
+        final inRound = pick.entries.any((e) => e.key != matchId && e.value.contains(r) && dayOf(e.key) == day);
+        final elsewhere = day != 'round' &&
+            history.any((h) =>
+                h.refereeId == r && !pick.containsKey(h.matchId) && h.kickoff != null &&
+                '${h.kickoff!.year}-${h.kickoff!.month}-${h.kickoff!.day}' == day);
+        if (inRound || elsewhere) names.add(_refName(r));
+      }
+      return names.isEmpty ? null : '${names.join(', ')}: κι άλλος αγώνας την ίδια μέρα';
     }
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        Widget crewBox(AdminMatch m, int role) => DropdownButtonFormField<String?>(
+              key: ValueKey('${m.id}-$role-${pick[m.id]![role]}'),
+              initialValue: pick[m.id]![role],
+              isExpanded: true,
+              isDense: true,
+              decoration: InputDecoration(isDense: true, labelText: crewRoles[role]),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('—')),
+                for (final r in refs)
+                  DropdownMenuItem<String?>(
+                    value: r.$1,
+                    enabled: !pick[m.id]!.asMap().entries.any((e) => e.key != role && e.value == r.$1),
+                    child: Text('${r.$2} (${load[r.$1] ?? 0})', overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) => setD(() => pick[m.id]![role] = v),
+            );
         return AlertDialog(
-          title: Text('Ορισμοί διαιτητών · $title'),
+          title: Text('Ορισμοί διαιτησίας · $title'),
           content: SizedBox(
-            width: 640,
+            width: 820,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Wrap(spacing: 10, runSpacing: 8, children: [
@@ -1284,15 +1304,15 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                     icon: const Icon(Icons.auto_awesome_outlined),
                     label: const Text('Αυτόματη πρόταση'),
                     onPressed: () => setD(() {
-                      final sug = suggestReferees(
+                      final sug = suggestCrews(
                         round: [for (final m in open) _withKickoff(m, kick[m.id])],
                         current: pick,
                         referees: [for (final r in refs) r.$1],
                         history: history,
                       );
                       pick.addAll(sug);
-                      if (open.any((m) => pick[m.id] == null) && ctx.mounted) {
-                        showMessage(ctx, 'Δεν φτάνουν οι διαιτητές για όλους τους αγώνες της ίδιας μέρας.');
+                      if (open.any((m) => pick[m.id]!.contains(null)) && ctx.mounted) {
+                        showMessage(ctx, 'Δεν φτάνουν οι διαιτητές για πλήρεις τριάδες σε όλους τους αγώνες της ίδιας μέρας.');
                       }
                     }),
                   ),
@@ -1305,7 +1325,8 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                       final d = await showDatePicker(context: ctx, initialDate: base, firstDate: DateTime(2020), lastDate: DateTime(2035));
                       if (d == null || !ctx.mounted) return;
                       final t = await showTimePicker(
-                          context: ctx, initialTime: kick.values.whereType<DateTime>().isEmpty ? const TimeOfDay(hour: 15, minute: 0) : TimeOfDay.fromDateTime(base));
+                          context: ctx,
+                          initialTime: kick.values.whereType<DateTime>().isEmpty ? const TimeOfDay(hour: 15, minute: 0) : TimeOfDay.fromDateTime(base));
                       if (t == null) return;
                       setD(() {
                         for (final m in open) {
@@ -1314,55 +1335,56 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                       });
                     },
                   ),
-                  TextButton(onPressed: () => setD(() => pick.updateAll((_, _) => null)), child: const Text('Καθαρισμός')),
+                  TextButton(
+                      onPressed: () => setD(() {
+                            for (final v in pick.values) {
+                              v.fillRange(0, 3, null);
+                            }
+                          }),
+                      child: const Text('Καθαρισμός')),
                 ]),
                 const SizedBox(height: 6),
-                Text('Προτείνει όσους έχουν τους λιγότερους αγώνες στη σεζόν και όσο γίνεται όχι τις ίδιες ομάδες ξανά. Δεν δίνει δύο αγώνες την ίδια μέρα.',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                const Text(
+                    'Για κάθε αγώνα: διαιτητής και 2 βοηθοί. Η πρόταση προτιμά όσους έχουν λιγότερους ορισμούς, εναλλάσσει τον κεντρικό ρόλο, '
+                    'αποφεύγει τις ίδιες ομάδες και δεν δίνει σε κανέναν δύο αγώνες την ίδια μέρα. Σε παρένθεση: ορισμοί στη σεζόν.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12)),
                 const SizedBox(height: 12),
                 if (open.isEmpty) const Text('Όλοι οι αγώνες της αγωνιστικής έχουν ήδη φύλλο αγώνα.'),
-                for (final m in open) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(children: [
-                      Expanded(
-                        flex: 5,
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${m.home} - ${m.away}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                          Text(kick[m.id] == null ? 'Χωρίς ημέρα/ώρα' : '${dayLabel(kick[m.id]!)} ${hhmm(kick[m.id]!)}',
-                              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                          if (clash(m.id) != null)
-                            Text(clash(m.id)!, style: TextStyle(color: zoneColors['down'], fontSize: 12, fontWeight: FontWeight.w600)),
-                        ]),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 4,
-                        child: DropdownButtonFormField<String?>(
-                          key: ValueKey('${m.id}-${pick[m.id]}'),
-                          initialValue: pick[m.id],
-                          isExpanded: true,
-                          isDense: true,
-                          decoration: const InputDecoration(isDense: true),
-                          items: [
-                            const DropdownMenuItem<String?>(value: null, child: Text('—')),
-                            for (final r in refs)
-                              DropdownMenuItem<String?>(value: r.$1, child: Text('${r.$2} (${load[r.$1] ?? 0})', overflow: TextOverflow.ellipsis)),
-                          ],
-                          onChanged: (v) => setD(() => pick[m.id] = v),
-                        ),
+                for (final m in open)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(10)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text('${m.home} - ${m.away}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(kick[m.id] == null ? 'Χωρίς ημέρα/ώρα' : '${dayLabel(kick[m.id]!)} ${hhmm(kick[m.id]!)}',
+                            style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                      ]),
+                      if (clash(m.id) != null)
+                        Text(clash(m.id)!, style: TextStyle(color: zoneColors['down'], fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 10),
+                      LayoutBuilder(
+                        builder: (_, box) => box.maxWidth >= 560
+                            ? Row(children: [
+                                for (var role = 0; role < 3; role++) ...[
+                                  if (role > 0) const SizedBox(width: 8),
+                                  Expanded(child: crewBox(m, role)),
+                                ],
+                              ])
+                            : Column(children: [
+                                for (var role = 0; role < 3; role++)
+                                  Padding(padding: const EdgeInsets.only(bottom: 8), child: crewBox(m, role)),
+                              ]),
                       ),
                     ]),
                   ),
-                ],
                 if (ms.length > open.length)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text('${ms.length - open.length} αγώνες έχουν ήδη φύλλο αγώνα ή αποτέλεσμα και δεν αλλάζουν εδώ.',
-                        style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                  ),
+                  Text('${ms.length - open.length} αγώνες έχουν ήδη φύλλο αγώνα ή αποτέλεσμα και δεν αλλάζουν εδώ.',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                 const SizedBox(height: 4),
-                const Text('Σε παρένθεση: αγώνες που έχει ήδη ο διαιτητής στη σεζόν.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                const Text('Γιατρό και παρατηρητή τους ορίζεις πατώντας τον αγώνα στο Πρόγραμμα.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ]),
             ),
           ),
@@ -1374,29 +1396,43 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       }),
     );
     if (ok != true) return;
+    bool same(List<String?> a, List<String?> b) => a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
     final changed = [
       for (final m in open)
-        if (pick[m.id] != m.refereeId || kick[m.id] != m.kickoff) m,
+        if (!same(pick[m.id]!, m.crew) || kick[m.id] != m.kickoff) m,
     ];
     if (changed.isEmpty) return;
     await _run(() async {
       for (final m in changed) {
-        await Repo.updateMatch(m.id, {'referee_id': pick[m.id], 'kickoff': kick[m.id]?.toUtc().toIso8601String()});
+        final c = pick[m.id]!;
+        await Repo.updateMatch(m.id, {
+          'referee_id': c[0],
+          'ar1_id': c[1],
+          'ar2_id': c[2],
+          'kickoff': kick[m.id]?.toUtc().toIso8601String(),
+        });
       }
-    }, 'Αποθηκεύτηκαν ${changed.length} ${changed.length == 1 ? 'ορισμός' : 'ορισμοί'}.', comp: _compId);
+    }, 'Αποθηκεύτηκαν οι ορισμοί σε ${changed.length} ${changed.length == 1 ? 'αγώνα' : 'αγώνες'}.', comp: _compId);
   }
 
   static AdminMatch _withKickoff(AdminMatch m, DateTime? k) => m.copyWith(kickoff: k);
 
   List<(String, String)>? _refs;
 
-  String _refName(String? id) => id == null ? 'Χωρίς διαιτητή' : (_refs?.where((r) => r.$1 == id).firstOrNull?.$2 ?? 'Διαιτητής');
+  String _refName(String? id) => id == null ? '—' : (_refs?.where((r) => r.$1 == id).firstOrNull?.$2 ?? 'Διαιτητής');
+
+  String _crewLabel(AdminMatch m) {
+    if (m.crew.every((c) => c == null)) return 'Χωρίς διαιτητές';
+    final main = _refName(m.refereeId);
+    final missing = m.crew.where((c) => c == null).length;
+    return missing == 0 ? 'Δ: $main + 2 βοηθοί' : 'Δ: $main · λείπουν $missing';
+  }
 
   String _matchMeta(AdminMatch m) {
     final parts = <String>[
       if (m.kickoff != null) '${dayLabel(m.kickoff!)} ${hhmm(m.kickoff!)}',
       if (m.venue != null && m.venue!.isNotEmpty) m.venue!,
-      _refName(m.refereeId),
+      _crewLabel(m),
       switch (m.reportStatus) { 'final' => 'Φύλλο αγώνα: τελικό', 'halftime' => 'Φύλλο αγώνα: ημίχρονο', _ => m.finished ? 'Αποτέλεσμα από Ένωση' : 'Φύλλο αγώνα: εκκρεμεί' },
     ];
     return parts.join(' · ');
@@ -1416,8 +1452,10 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     await _ensureRefs();
     if (!mounted) return;
     DateTime? kickoff = m.kickoff;
-    String? refId = m.refereeId;
+    final crew = List<String?>.of(m.crew);
     final venue = TextEditingController(text: m.venue ?? '');
+    final doctor = TextEditingController(text: m.doctor ?? '');
+    final observer = TextEditingController(text: m.observer ?? '');
     final hs = TextEditingController(text: m.homeScore?.toString() ?? '');
     final as_ = TextEditingController(text: m.awayScore?.toString() ?? '');
     var correct = false;
@@ -1448,23 +1486,34 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                 const SizedBox(height: 12),
                 TextField(controller: venue, decoration: const InputDecoration(labelText: 'Γήπεδο')),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  key: ValueKey('ref-$refId'),
-                  initialValue: refId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Διαιτητής'),
-                  items: [
-                    const DropdownMenuItem<String?>(value: null, child: Text('Χωρίς διαιτητή')),
-                    for (final r in _refs ?? <(String, String)>[]) DropdownMenuItem<String?>(value: r.$1, child: Text(r.$2)),
-                  ],
-                  onChanged: m.reportStatus == 'none' ? (v) => setD(() => refId = v) : null,
-                ),
+                for (var role = 0; role < 3; role++) ...[
+                  DropdownButtonFormField<String?>(
+                    key: ValueKey('crew-$role-${crew[role]}'),
+                    initialValue: crew[role],
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: crewRoles[role]),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('—')),
+                      for (final r in _refs ?? <(String, String)>[])
+                        DropdownMenuItem<String?>(
+                          value: r.$1,
+                          enabled: !crew.asMap().entries.any((e) => e.key != role && e.value == r.$1),
+                          child: Text(r.$2),
+                        ),
+                    ],
+                    onChanged: role == 0 && m.reportStatus != 'none' ? null : (v) => setD(() => crew[role] = v),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 if (m.reportStatus != 'none')
                   const Padding(
-                    padding: EdgeInsets.only(top: 6),
+                    padding: EdgeInsets.only(bottom: 10),
                     child: Text('Ο διαιτητής έχει ήδη ανοίξει το φύλλο αγώνα και δεν αλλάζει.',
                         style: TextStyle(color: AppColors.muted, fontSize: 12)),
                   ),
+                TextField(controller: doctor, decoration: const InputDecoration(labelText: 'Γιατρός αγώνα (προαιρετικό)')),
+                const SizedBox(height: 10),
+                TextField(controller: observer, decoration: const InputDecoration(labelText: 'Παρατηρητής αγώνα (προαιρετικό)')),
                 const SizedBox(height: 16),
                 Text(
                     m.reportStatus == 'final'
@@ -1507,7 +1556,11 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     final values = <String, dynamic>{
       'kickoff': kickoff?.toUtc().toIso8601String(),
       'venue': venue.text.trim().isEmpty ? null : venue.text.trim(),
-      'referee_id': refId,
+      'referee_id': crew[0],
+      'ar1_id': crew[1],
+      'ar2_id': crew[2],
+      'doctor': doctor.text.trim().isEmpty ? null : doctor.text.trim(),
+      'observer': observer.text.trim().isEmpty ? null : observer.text.trim(),
     };
     if (reopen) {
       values.addAll({
@@ -1572,7 +1625,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(
               '${ms.length} αγώνες · ${ms.where((m) => m.finished).length} με αποτέλεσμα'
-              '${ms.any((m) => !m.finished && m.refereeId == null) ? ' · ${ms.where((m) => !m.finished && m.refereeId == null).length} χωρίς διαιτητή' : ''}',
+              '${ms.any((m) => !m.finished && !m.crewComplete) ? ' · ${ms.where((m) => !m.finished && !m.crewComplete).length} με ελλιπή διαιτησία' : ''}',
               style: const TextStyle(color: AppColors.muted, fontSize: 13)),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           children: [
@@ -1583,7 +1636,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                   style: _compact,
                   onPressed: () => _assignRound(title, ms),
                   icon: const Icon(Icons.sports_outlined),
-                  label: const Text('Ορισμοί διαιτητών'),
+                  label: const Text('Ορισμοί διαιτησίας'),
                 ),
               ),
             ...lines,
