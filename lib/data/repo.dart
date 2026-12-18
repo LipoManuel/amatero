@@ -68,6 +68,7 @@ class Profile {
         role = j['role'] as String,
         status = j['status'] as String,
         unionName = (j['unions'] as Map?)?['name'] as String?,
+        unionRequest = _one(j['union_requests']),
         unionId = j['union_id'] as String?,
         organization = j['organization'] as String?,
         licenseNo = j['license_no'] as String?,
@@ -75,6 +76,34 @@ class Profile {
   final String id, email, role, status;
   final String? fullName, position, phone, unionName, unionId, organization, licenseNo;
   final DateTime createdAt;
+  final Map<String, dynamic>? unionRequest;
+}
+
+Map<String, dynamic>? _one(dynamic v) => v is List ? (v.isEmpty ? null : v.first as Map<String, dynamic>) : v as Map<String, dynamic>?;
+
+class UnionMember {
+  UnionMember.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        fullName = j['full_name'] as String,
+        title = j['title'] as String,
+        email = j['email'] as String?,
+        phone = j['phone'] as String?,
+        canManage = j['can_manage'] as bool,
+        hasAccount = j['profile_id'] != null;
+  final String id, fullName, title;
+  final String? email, phone;
+  final bool canManage, hasAccount;
+}
+
+class UnionInfo {
+  UnionInfo.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        city = j['city'] as String?,
+        region = j['region'] as String?,
+        president = (j['president'] as Map?)?['full_name'] as String?;
+  final String id, name;
+  final String? city, region, president;
 }
 
 const roleLabels = {
@@ -137,12 +166,12 @@ class Repo {
   static Future<Profile?> myProfile() async {
     final uid = db.auth.currentUser?.id;
     if (uid == null) return null;
-    final r = await db.from('profiles').select('*, unions(name)').eq('id', uid).maybeSingle();
+    final r = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name), union_requests(*)').eq('id', uid).maybeSingle();
     return r == null ? null : Profile.fromJson(r);
   }
 
   static Future<List<Profile>> profiles() async {
-    final rows = await db.from('profiles').select('*, unions(name)').order('created_at', ascending: false);
+    final rows = await db.from('profiles').select('*, unions!profiles_union_id_fkey(name), union_requests(*)').order('created_at', ascending: false);
     return [for (final r in rows) Profile.fromJson(r)];
   }
 
@@ -156,6 +185,25 @@ class Repo {
     return {'unions': r[0], 'clubs': r[1], 'matches': r[2], 'profiles': r[3]};
   }
 
-  static Future<void> addUnion(String name, String slug, String? region) =>
-      db.from('unions').insert({'name': name, 'slug': slug, 'region': region});
+  static Future<List<UnionInfo>> unionInfos() async {
+    final rows = await db.from('unions').select('id,name,city,region,president:profiles!unions_president_id_fkey(full_name)').order('name');
+    return [for (final r in rows) UnionInfo.fromJson(r)];
+  }
+
+  static Future<List<UnionMember>> members(String unionId) async {
+    final rows = await db.from('union_members').select().eq('union_id', unionId).order('created_at');
+    return [for (final r in rows) UnionMember.fromJson(r)];
+  }
+
+  static Future<void> addMember(String unionId, {required String name, required String title, String? email, String? phone, required bool canManage}) =>
+      db.from('union_members').insert({
+        'union_id': unionId,
+        'full_name': name,
+        'title': title,
+        'email': (email == null || email.isEmpty) ? null : email,
+        'phone': (phone == null || phone.isEmpty) ? null : phone,
+        'can_manage': canManage,
+      });
+
+  static Future<void> deleteMember(String id) => db.from('union_members').delete().eq('id', id);
 }

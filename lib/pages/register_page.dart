@@ -26,7 +26,16 @@ class _RegisterPageState extends State<RegisterPage> {
   final _org = TextEditingController();
   final _license = TextEditingController();
 
+  final _uName = TextEditingController();
+  final _uCity = TextEditingController();
+  final _uRegion = TextEditingController();
+  final _uAddress = TextEditingController();
+  final _uEmail = TextEditingController();
+  final _uPhone = TextEditingController();
+
   bool get _independent => _type == 'scout' || _type == 'agent';
+  bool get _president => _type == 'eps_admin';
+  bool get _needsUnion => _type == 'club_admin' || _type == 'referee';
 
   @override
   void initState() {
@@ -41,7 +50,8 @@ class _RegisterPageState extends State<RegisterPage> {
     if (_name.text.trim().isEmpty || _email.text.trim().isEmpty) return showMessage(context, 'Συμπλήρωσε όνομα και email.');
     if (_pass.text.length < 8) return showMessage(context, 'Ο κωδικός θέλει τουλάχιστον 8 χαρακτήρες.');
     if (_pass.text != _pass2.text) return showMessage(context, 'Οι κωδικοί δεν ταιριάζουν.');
-    if (!_independent && _union == null) return showMessage(context, 'Διάλεξε Ένωση.');
+    if (_needsUnion && _union == null) return showMessage(context, 'Διάλεξε Ένωση.');
+    if (_president && _uName.text.trim().isEmpty) return showMessage(context, 'Γράψε την επωνυμία της Ένωσης.');
     if (!_terms) return showMessage(context, 'Αποδέξου τους όρους για να συνεχίσεις.');
     setState(() => _busy = true);
     try {
@@ -54,7 +64,15 @@ class _RegisterPageState extends State<RegisterPage> {
           'full_name': _name.text.trim(),
           'position': _position.text.trim(),
           'phone': _phone.text.trim(),
-          'union_id': _independent ? '' : (_union ?? ''),
+          'union_id': _needsUnion ? (_union ?? '') : '',
+          if (_president) ...{
+            'union_name': _uName.text.trim(),
+            'union_city': _uCity.text.trim(),
+            'union_region': _uRegion.text.trim(),
+            'union_address': _uAddress.text.trim(),
+            'union_email': _uEmail.text.trim(),
+            'union_phone': _uPhone.text.trim(),
+          },
           'organization': _org.text.trim(),
           'license_no': _license.text.trim(),
         },
@@ -89,6 +107,14 @@ class _RegisterPageState extends State<RegisterPage> {
           padding: const EdgeInsets.only(bottom: 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [FieldLabel(label), TextField(controller: c, obscureText: obscure, keyboardType: type)]),
         );
+    Widget section(String t) => Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 12),
+          child: Row(children: [
+            Text(t, style: display(18, weight: FontWeight.w700)),
+            const SizedBox(width: 12),
+            const Expanded(child: Divider(color: AppColors.line)),
+          ]),
+        );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Δημιουργία λογαριασμού', style: display(28, weight: FontWeight.w700)),
       const SizedBox(height: 6),
@@ -100,7 +126,7 @@ class _RegisterPageState extends State<RegisterPage> {
         onChanged: (v) => setState(() => _type = v!),
         child: Column(children: [
           for (final (v, t, d) in const [
-            ('eps_admin', 'Ένωση (ΕΠΣ)', 'Διαχείριση πρωταθλημάτων και σωματείων'),
+            ('eps_admin', 'Ένωση (ΕΠΣ)', 'Αίτηση από τον πρόεδρο της Ένωσης'),
             ('club_admin', 'Σωματείο', 'Ρόστερ παικτών και στελεχών'),
             ('referee', 'Διαιτητής', 'Ορισμοί και φύλλο αγώνα'),
             ('scout', 'Scout', 'Ανίχνευση ταλέντων για ομάδα ή ακαδημία'),
@@ -124,7 +150,7 @@ class _RegisterPageState extends State<RegisterPage> {
         ]),
       ),
       const SizedBox(height: 12),
-      if (!_independent) ...[
+      if (_needsUnion) ...[
         const FieldLabel('Ένωση'),
         if (_unions.isEmpty)
           const Text('Δεν υπάρχει ακόμα καμία Ένωση στην πλατφόρμα.', style: TextStyle(color: AppColors.muted))
@@ -138,14 +164,24 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
         const SizedBox(height: 14),
       ],
-      field('Ονοματεπώνυμο', _name),
+      if (_president) section('Στοιχεία προέδρου'),
+      field(_president ? 'Ονοματεπώνυμο προέδρου' : 'Ονοματεπώνυμο', _name),
       if (_independent) field(_type == 'scout' ? 'Ομάδα ή ακαδημία που εκπροσωπείς' : 'Εταιρεία / γραφείο', _org),
       if (_type == 'agent') field('Αριθμός άδειας FIFA', _license),
-      if (!_independent) field(_type == 'referee' ? 'Κατηγορία διαιτητή' : 'Θέση', _position),
-      field('Email', _email, type: TextInputType.emailAddress),
-      field('Τηλέφωνο', _phone, type: TextInputType.phone),
+      if (_needsUnion) field(_type == 'referee' ? 'Κατηγορία διαιτητή' : 'Θέση στο σωματείο', _position),
+      field(_president ? 'Email προέδρου (για τη σύνδεση)' : 'Email', _email, type: TextInputType.emailAddress),
+      field(_president ? 'Κινητό προέδρου' : 'Τηλέφωνο', _phone, type: TextInputType.phone),
       field('Κωδικός (τουλάχιστον 8 χαρακτήρες)', _pass, obscure: true),
       field('Επιβεβαίωση κωδικού', _pass2, obscure: true),
+      if (_president) ...[
+        section('Στοιχεία Ένωσης'),
+        field('Επωνυμία Ένωσης, π.χ. ΕΠΣ Φωκίδας', _uName),
+        field('Έδρα (πόλη)', _uCity),
+        field('Νομός / περιοχή', _uRegion),
+        field('Διεύθυνση γραφείων', _uAddress),
+        field('Email Ένωσης', _uEmail, type: TextInputType.emailAddress),
+        field('Τηλέφωνο Ένωσης', _uPhone, type: TextInputType.phone),
+      ],
       CheckboxListTile(
         value: _terms,
         onChanged: (v) => setState(() => _terms = v ?? false),

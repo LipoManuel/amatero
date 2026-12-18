@@ -35,7 +35,7 @@ class _AdminPageState extends State<AdminPage> {
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final me = _me;
-    if (me != null && me.role == 'eps_admin' && me.status == 'approved') {
+    if (me != null && me.role == 'eps_admin' && me.status == 'approved' && me.unionId != null) {
       return _UnionDashboard(me: me, onLogout: _logout);
     }
     if (me == null || me.role != 'super_admin' || me.status != 'approved') {
@@ -186,8 +186,10 @@ class _UsersState extends State<_Users> {
       await Repo.setStatus(p.id, status);
       setState(() => _future = Repo.profiles());
       if (mounted) showMessage(context, status == 'approved' ? 'Εγκρίθηκε: ${p.email}' : 'Απορρίφθηκε: ${p.email}');
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message);
     } catch (_) {
-      if (mounted) showMessage(context, 'Δεν έχεις δικαίωμα να αλλάξεις αυτή την αίτηση.');
+      if (mounted) showMessage(context, 'Η αλλαγή δεν αποθηκεύτηκε.');
     }
   }
 
@@ -249,6 +251,27 @@ class _UserCard extends StatelessWidget {
             Text('${p.email}${p.phone?.isNotEmpty == true ? ' · ${p.phone}' : ''}', style: const TextStyle(color: AppColors.muted)),
             const SizedBox(height: 6),
             Text(details, style: const TextStyle(fontSize: 13)),
+            if (p.unionRequest != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFF1F5F3), borderRadius: BorderRadius.circular(8)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Αίτηση για: ${p.unionRequest!['union_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      p.unionRequest!['city'],
+                      p.unionRequest!['region'],
+                      p.unionRequest!['address'],
+                      p.unionRequest!['union_email'],
+                      p.unionRequest!['union_phone'],
+                    ].whereType<String>().where((e) => e.isNotEmpty).join(' · '),
+                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                  ),
+                ]),
+              ),
+            ],
           ]),
           if (canManage)
             Wrap(spacing: 8, children: [
@@ -256,7 +279,7 @@ class _UserCard extends StatelessWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
                   onPressed: () => onSet(p, 'approved'),
-                  child: const Text('Έγκριση'),
+                  child: Text(p.unionRequest != null && p.unionRequest!['union_id'] == null ? 'Έγκριση και δημιουργία Ένωσης' : 'Έγκριση'),
                 ),
               if (p.status != 'rejected')
                 OutlinedButton(
@@ -279,7 +302,7 @@ class _UnionDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           backgroundColor: AppColors.ground,
           appBar: AppBar(
@@ -315,11 +338,12 @@ class _UnionDashboard extends StatelessWidget {
               labelColor: Colors.white,
               unselectedLabelColor: Color(0xB3FFFFFF),
               indicatorColor: AppColors.accent,
-              tabs: [Tab(text: 'Αιτήσεις'), Tab(text: 'Μέλη Ένωσης')],
+              tabs: [Tab(text: 'Μέλη Ένωσης'), Tab(text: 'Αιτήσεις'), Tab(text: 'Σωματεία & Διαιτητές')],
             ),
           ),
-          body: const TabBarView(children: [
-            _Users(
+          body: TabBarView(children: [
+            _Members(unionId: me.unionId!),
+            const _Users(
               title: 'Αιτήσεις',
               sections: [
                 ('Σωματεία', {'club_admin'}),
@@ -328,52 +352,136 @@ class _UnionDashboard extends StatelessWidget {
               pendingOnly: true,
               manageRoles: {'club_admin', 'referee'},
             ),
-            _Users(title: 'Μέλη Ένωσης', sections: [('', null)], pendingOnly: false, manageRoles: {'club_admin', 'referee'}),
+            const _Users(
+              title: 'Σωματεία & Διαιτητές',
+              sections: [('Σωματεία', {'club_admin'}), ('Διαιτητές', {'referee'})],
+              pendingOnly: false,
+              manageRoles: {'club_admin', 'referee'},
+            ),
           ]),
         ),
       );
 }
 
-class _Unions extends StatefulWidget {
+class _Unions extends StatelessWidget {
   const _Unions();
   @override
-  State<_Unions> createState() => _UnionsState();
+  Widget build(BuildContext context) => FutureBuilder(
+        future: Repo.unionInfos(),
+        builder: (context, snap) => _page([
+          Text('Ενώσεις', style: display(26, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          const Text('Κάθε Ένωση δημιουργείται όταν εγκρίνεις την αίτηση του προέδρου της.', style: TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 16),
+          if (!snap.hasData) const Center(child: CircularProgressIndicator()),
+          if (snap.hasData && snap.data!.isEmpty) const Text('Δεν υπάρχει ακόμα καμία Ένωση.', style: TextStyle(color: AppColors.muted)),
+          for (final u in snap.data ?? <UnionInfo>[])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(u.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(
+                    [if (u.president != null) 'Πρόεδρος: ${u.president}', u.city, u.region].whereType<String>().where((e) => e.isNotEmpty).join(' · '),
+                    style: const TextStyle(color: AppColors.muted),
+                  ),
+                ]),
+              ),
+            ),
+        ]),
+      );
 }
 
-class _UnionsState extends State<_Unions> {
-  late Future<List<Union>> _future = Repo.unions();
+/// Μέλη Ένωσης (ΔΣ, υπάλληλοι). Ο πρόεδρος τα προσθέτει και ορίζει ποιοι έχουν πρόσβαση στη διαχείριση.
+class _Members extends StatefulWidget {
+  const _Members({required this.unionId});
+  final String unionId;
+  @override
+  State<_Members> createState() => _MembersState();
+}
+
+class _MembersState extends State<_Members> {
+  late Future<List<UnionMember>> _future = Repo.members(widget.unionId);
+  static const titles = ['Αντιπρόεδρος', 'Γενικός Γραμματέας', 'Ταμίας', 'Μέλος ΔΣ', 'Υπάλληλος'];
+
+  void _reload() => setState(() => _future = Repo.members(widget.unionId));
 
   Future<void> _add() async {
     final name = TextEditingController();
-    final slug = TextEditingController();
-    final region = TextEditingController();
+    final email = TextEditingController();
+    final phone = TextEditingController();
+    var title = titles.first;
+    var access = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Νέο μέλος Ένωσης'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Ονοματεπώνυμο')),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: title,
+                  decoration: const InputDecoration(labelText: 'Θέση'),
+                  items: [for (final t in titles) DropdownMenuItem(value: t, child: Text(t))],
+                  onChanged: (v) => set(() => title = v!),
+                ),
+                const SizedBox(height: 12),
+                TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+                const SizedBox(height: 12),
+                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Τηλέφωνο')),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  value: access,
+                  onChanged: (v) => set(() => access = v ?? false),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Πρόσβαση στη διαχείριση της Ένωσης'),
+                  subtitle: const Text('Χρειάζεται email. Μόλις κάνει εγγραφή στο Amatero με αυτό το email, μπαίνει κατευθείαν στο dashboard της Ένωσης.'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ακύρωση')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Αποθήκευση')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || name.text.trim().isEmpty) return;
+    if (access && email.text.trim().isEmpty) {
+      if (mounted) showMessage(context, 'Για πρόσβαση στη διαχείριση χρειάζεται email.');
+      return;
+    }
+    try {
+      await Repo.addMember(widget.unionId, name: name.text.trim(), title: title, email: email.text.trim(), phone: phone.text.trim(), canManage: access);
+      _reload();
+    } catch (_) {
+      if (mounted) showMessage(context, 'Δεν αποθηκεύτηκε. Ίσως υπάρχει ήδη μέλος με αυτό το email.');
+    }
+  }
+
+  Future<void> _delete(UnionMember m) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Νέα Ένωση'),
-        content: SizedBox(
-          width: 400,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'Όνομα, π.χ. ΕΠΣ Φθιώτιδας')),
-            const SizedBox(height: 12),
-            TextField(controller: slug, decoration: const InputDecoration(labelText: 'Σύντομο όνομα για URL, π.χ. fthiotida')),
-            const SizedBox(height: 12),
-            TextField(controller: region, decoration: const InputDecoration(labelText: 'Περιοχή')),
-          ]),
-        ),
+        title: const Text('Αφαίρεση μέλους'),
+        content: Text('Να αφαιρεθεί ο/η ${m.fullName} από τα μέλη της Ένωσης;'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ακύρωση')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Αποθήκευση')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Αφαίρεση')),
         ],
       ),
     );
-    if (ok != true || name.text.trim().isEmpty || slug.text.trim().isEmpty) return;
-    try {
-      await Repo.addUnion(name.text.trim(), slug.text.trim().toLowerCase(), region.text.trim().isEmpty ? null : region.text.trim());
-      setState(() => _future = Repo.unions());
-    } catch (_) {
-      if (mounted) showMessage(context, 'Δεν αποθηκεύτηκε. Ίσως υπάρχει ήδη Ένωση με αυτό το όνομα.');
-    }
+    if (ok != true) return;
+    await Repo.deleteMember(m.id);
+    _reload();
   }
 
   @override
@@ -381,20 +489,38 @@ class _UnionsState extends State<_Unions> {
         future: _future,
         builder: (context, snap) => _page([
           Row(children: [
-            Expanded(child: Text('Ενώσεις', style: display(26, weight: FontWeight.w700))),
+            Expanded(child: Text('Μέλη Ένωσης', style: display(26, weight: FontWeight.w700))),
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size(160, 44)),
               onPressed: _add,
-              icon: const Icon(Icons.add),
-              label: const Text('Νέα Ένωση'),
+              icon: const Icon(Icons.person_add_alt),
+              label: const Text('Νέο μέλος'),
             ),
           ]),
           const SizedBox(height: 16),
           if (!snap.hasData) const Center(child: CircularProgressIndicator()),
-          for (final u in snap.data ?? <Union>[])
+          for (final m in snap.data ?? <UnionMember>[])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: AppCard(padding: const EdgeInsets.all(16), child: Text(u.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+              child: AppCard(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(m.fullName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text([m.title, m.email, m.phone].whereType<String>().where((e) => e.isNotEmpty).join(' · '), style: const TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 4),
+                      Text(
+                        m.canManage ? (m.hasAccount ? 'Έχει πρόσβαση στη διαχείριση' : 'Πρόσβαση: περιμένει να κάνει εγγραφή με αυτό το email') : 'Χωρίς πρόσβαση στη διαχείριση',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ]),
+                  ),
+                  if (m.title != 'Πρόεδρος')
+                    IconButton(tooltip: 'Αφαίρεση μέλους', onPressed: () => _delete(m), icon: const Icon(Icons.delete_outline)),
+                ]),
+              ),
             ),
         ]),
       );
