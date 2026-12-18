@@ -11,7 +11,8 @@ import '../auth_layout.dart';
 /// Τα κουμπιά του θέματος πιάνουν όλο το πλάτος. Εδώ θέλουμε όσο το κείμενό τους.
 const _compact = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 44)));
 
-const _kindTitle = {'league': 'Πρωτάθλημα', 'cup': 'Κύπελλο'};
+const _kindTitle = {'league': 'Πρωτάθλημα', 'cup': 'Κύπελλο', 'youth': 'Υποδομές'};
+const _ageGroups = ['Κ8', 'Κ10', 'Κ12', 'Κ14', 'Κ16', 'Παίδες (Κ17)', 'Νέοι (Κ19)'];
 
 /// Καρτέλα «Διοργανώσεις» της Ένωσης.
 /// Αρχική: δύο κάρτες (Πρωτάθλημα, Κύπελλο), σεζόν και κανονισμός.
@@ -31,6 +32,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   String? _seasonId;
   String? _view; // null = αρχική, 'league' ή 'cup'
   String? _compId;
+  String? _age; // φίλτρο ηλικίας στις Υποδομές
   bool _loading = true;
   String? _error;
   final _regs = TextEditingController();
@@ -39,6 +41,11 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   SeasonInfo? get _season => _seasons.where((s) => s.id == _seasonId).firstOrNull;
   SeasonInfo? get _current => _seasons.where((s) => s.isCurrent).firstOrNull;
   List<CompetitionInfo> _ofKind(String kind) => _comps.where((c) => c.kind == kind).toList();
+  List<CompetitionInfo> _shown(String kind) => _ofKind(kind).where((c) => _age == null || c.ageGroup == _age).toList()
+    ..sort((a, b) {
+      final ai = _ageGroups.indexOf(a.ageGroup ?? ''), bi = _ageGroups.indexOf(b.ageGroup ?? '');
+      return ai != bi ? ai.compareTo(bi) : a.name.compareTo(b.name);
+    });
   CompetitionInfo? get _comp => _comps.where((c) => c.id == _compId).firstOrNull;
   String _clubName(String id) => _clubs.where((c) => c.id == id).firstOrNull?.name ?? '—';
 
@@ -64,7 +71,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
           seasons.where((s) => s.isCurrent).firstOrNull?.id ??
           seasons.firstOrNull?.id;
       final comps = sid == null ? <CompetitionInfo>[] : await Repo.competitionInfos(sid);
-      final ofKind = comps.where((c) => c.kind == _view).toList();
+      final ofKind = comps.where((c) => c.kind == _view && (_age == null || c.ageGroup == _age)).toList();
       final cid = (comp != null && ofKind.any((c) => c.id == comp))
           ? comp
           : (ofKind.any((c) => c.id == _compId) ? _compId : ofKind.firstOrNull?.id);
@@ -98,6 +105,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   void _open(String? kind) {
     setState(() {
       _view = kind;
+      _age = null;
       _compId = kind == null ? null : _ofKind(kind).firstOrNull?.id;
       _matches = [];
     });
@@ -193,7 +201,8 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       if (copy && prev != null) {
         if (prev.regulations?.isNotEmpty == true) await Repo.updateSeason(newId, {'regulations': prev.regulations});
         for (final c in prevComps) {
-          final id = await Repo.createCompetition(newId, name: c.name, kind: c.kind, category: c.category, sortOrder: c.sortOrder);
+          final id = await Repo.createCompetition(newId,
+              name: c.name, kind: c.kind, category: c.category, ageGroup: c.ageGroup, sortOrder: c.sortOrder);
           if (c.settings.isNotEmpty) await Repo.updateCompetition(id, {'settings': c.settings});
           await Repo.setCompetitionClubs(id, c.clubIds);
         }
@@ -228,37 +237,60 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   // ---------------- Κατηγορίες ----------------
 
   Future<void> _newCategory(String kind) async {
-    final cup = kind == 'cup';
+    final cup = kind == 'cup', youth = kind == 'youth';
     final count = _ofKind(kind).length;
     const levels = ['Α΄ Κατηγορία', 'Β΄ Κατηγορία', 'Γ΄ Κατηγορία', 'Δ΄ Κατηγορία'];
-    final name = TextEditingController(text: cup ? (count == 0 ? 'Κύπελλο' : '') : (count < levels.length ? levels[count] : ''));
+    final name = TextEditingController(
+        text: youth ? '' : (cup ? (count == 0 ? 'Κύπελλο' : '') : (count < levels.length ? levels[count] : '')));
     final group = TextEditingController();
+    var age = _age ?? 'Κ12';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(cup ? 'Νέα κατηγορία κυπέλλου' : 'Νέα κατηγορία πρωταθλήματος'),
-        content: SizedBox(
-          width: 420,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'Όνομα', border: OutlineInputBorder())),
-            const SizedBox(height: 12),
-            TextField(
-              controller: group,
-              decoration: const InputDecoration(labelText: 'Όμιλος (προαιρετικό), π.χ. 1ος Όμιλος', border: OutlineInputBorder()),
-            ),
-          ]),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text(youth ? 'Νέα κατηγορία υποδομών' : (cup ? 'Νέα κατηγορία κυπέλλου' : 'Νέα κατηγορία πρωταθλήματος')),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (youth)
+                DropdownButtonFormField<String>(
+                  initialValue: age,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Ηλικιακή κατηγορία', border: OutlineInputBorder()),
+                  items: [for (final a in _ageGroups) DropdownMenuItem(value: a, child: Text(a))],
+                  onChanged: (v) => setLocal(() => age = v ?? age),
+                )
+              else
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Όνομα', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              TextField(
+                controller: group,
+                decoration: InputDecoration(
+                  labelText: youth ? 'Όμιλος, π.χ. 1ος Όμιλος ή Όμιλος Άμφισσας' : 'Όμιλος (προαιρετικό), π.χ. 1ος Όμιλος',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (youth) ...[
+                const SizedBox(height: 8),
+                const Text('Με 6–10 ομάδες ανά όμιλο το πρωτάθλημα κρατά λογικό αριθμό αγωνιστικών.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
+            FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Δημιουργία')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ακύρωση')),
-          FilledButton(style: _compact, onPressed: () => Navigator.pop(context, true), child: const Text('Δημιουργία')),
-        ],
       ),
     );
-    if (ok != true || name.text.trim().isEmpty || _seasonId == null) return;
+    final base = youth ? age.split(' ').first : name.text.trim();
+    if (ok != true || base.isEmpty || _seasonId == null) return;
     final g = group.text.trim();
-    final full = g.isEmpty ? name.text.trim() : '${name.text.trim()} – $g';
+    final full = g.isEmpty ? (youth ? age : base) : '$base – $g';
     try {
-      final id = await Repo.createCompetition(_seasonId!, name: full, kind: kind, category: g.isEmpty ? null : g, sortOrder: count);
+      final id = await Repo.createCompetition(_seasonId!,
+          name: full, kind: kind, category: g.isEmpty ? null : g, ageGroup: youth ? age : null, sortOrder: count);
       if (cup) await Repo.updateCompetition(id, {'settings': {'final_four': 'top4'}});
       if (mounted) showMessage(context, 'Δημιουργήθηκε: $full');
       await _load(comp: id);
@@ -278,7 +310,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
     final selected = {...c.clubIds};
     final search = TextEditingController();
     final elsewhere = <String, String>{
-      for (final o in _comps.where((o) => o.kind == c.kind && o.id != c.id))
+      for (final o in _comps.where((o) => o.kind == c.kind && o.id != c.id && (c.kind != 'youth' || o.ageGroup == c.ageGroup)))
         for (final id in o.clubIds) id: o.name,
     };
     final ok = await showDialog<bool>(
@@ -287,7 +319,7 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
         final q = search.text.trim().toLowerCase();
         final shown = _clubs.where((cl) => q.isEmpty || '${cl.name} ${cl.city ?? ''}'.toLowerCase().contains(q)).toList();
         return AlertDialog(
-          title: Text('Ομάδες: ${c.name}'),
+          title: Text(c.kind == 'youth' ? 'Ακαδημίες: ${c.name}' : 'Ομάδες: ${c.name}'),
           content: SizedBox(
             width: 480,
             height: 480,
@@ -631,18 +663,25 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       else ...[
         LayoutBuilder(builder: (context, box) {
           final cards = [
-            _bigCard('league', Icons.leaderboard_outlined, 'Κατηγορίες, ομάδες, κλήρωση και βαθμολογία ανά κατηγορία.'),
+            _bigCard('league', Icons.leaderboard_outlined, 'Κατηγορίες ανδρών, ομάδες, κλήρωση και βαθμολογία.'),
             _bigCard('cup', Icons.emoji_events_outlined, 'League phase σαν πρωτάθλημα και Final Four με τους πρώτους.'),
+            _bigCard('youth', Icons.child_care_outlined, 'Ακαδημίες ανά ηλικία (Κ8 έως Νέοι) και ομίλους.'),
           ];
-          return box.maxWidth >= 700
+          return box.maxWidth >= 900
               ? IntrinsicHeight(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(child: cards[0]),
-                    const SizedBox(width: 16),
-                    Expanded(child: cards[1]),
+                    for (var i = 0; i < cards.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 16),
+                      Expanded(child: cards[i]),
+                    ],
                   ]),
                 )
-              : Column(children: [cards[0], const SizedBox(height: 12), cards[1]]);
+              : Column(children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    cards[i],
+                  ],
+                ]);
         }),
         const SizedBox(height: 32),
         Text('Κανονισμός / Καταστατικό σεζόν ${s.name}', style: display(18, weight: FontWeight.w700)),
@@ -697,7 +736,9 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
                 Text(text, style: const TextStyle(color: Color(0xCCFFFFFF))),
                 const SizedBox(height: 14),
                 Text(
-                  list.isEmpty ? 'Καμία κατηγορία ακόμα' : '${list.length} ${list.length == 1 ? 'κατηγορία' : 'κατηγορίες'} · $teams ομάδες',
+                  list.isEmpty
+                      ? 'Καμία κατηγορία ακόμα'
+                      : '${list.length} ${list.length == 1 ? 'κατηγορία' : 'κατηγορίες'} · $teams ${kind == 'youth' ? 'ακαδημίες' : 'ομάδες'}',
                   style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700),
                 ),
               ]),
@@ -712,7 +753,9 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
   List<Widget> _detail(String kind) {
     final s = _season;
     final cur = _current;
-    final list = _ofKind(kind);
+    final list = _shown(kind);
+    final ages = {for (final x in _ofKind(kind)) x.ageGroup}.whereType<String>().toList()
+      ..sort((a, b) => _ageGroups.indexOf(a).compareTo(_ageGroups.indexOf(b)));
     final c = _comp;
     return [
       Align(
@@ -730,6 +773,24 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
             label: Text('Τρέχουσα σεζόν (${cur.name})'),
           ),
         if (_seasons.isNotEmpty) _seasonDropdown(),
+        if (kind == 'youth' && ages.isNotEmpty)
+          SizedBox(
+            width: 170,
+            child: DropdownButtonFormField<String?>(
+              key: ValueKey('age-$_age-${ages.length}'),
+              initialValue: _age,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Ηλικία', isDense: true, border: OutlineInputBorder()),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('Όλες')),
+                for (final a in ages) DropdownMenuItem<String?>(value: a, child: Text(a)),
+              ],
+              onChanged: (v) {
+                setState(() => _age = v);
+                _load();
+              },
+            ),
+          ),
         if (list.isNotEmpty)
           SizedBox(
             width: 260,
@@ -749,7 +810,8 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
       if (s == null)
         const Text('Φτιάξε πρώτα μια σεζόν από τις Διοργανώσεις.', style: TextStyle(color: AppColors.muted))
       else if (c == null)
-        Text('Δεν υπάρχει ακόμα κατηγορία ${kind == 'cup' ? 'κυπέλλου' : 'πρωταθλήματος'} στη σεζόν ${s.name}. Πάτα «Νέα κατηγορία».',
+        Text(
+            'Δεν υπάρχει ακόμα κατηγορία ${switch (kind) { 'cup' => 'κυπέλλου', 'youth' => 'υποδομών', _ => 'πρωταθλήματος' }} στη σεζόν ${s.name}. Πάτα «Νέα κατηγορία».',
             style: const TextStyle(color: AppColors.muted))
       else
         ..._competition(c),
@@ -777,14 +839,14 @@ class _CompetitionsTabState extends State<CompetitionsTab> {
               const SizedBox(height: 4),
               Text(
                 [
-                  c.clubIds.isEmpty ? 'Δεν έχουν μπει ομάδες' : '${c.clubIds.length} ομάδες',
+                  c.clubIds.isEmpty ? 'Δεν έχουν μπει ομάδες' : '${c.clubIds.length} ${c.kind == 'youth' ? 'ακαδημίες' : 'ομάδες'}',
                   league.isEmpty ? 'χωρίς κλήρωση' : '${league.map((m) => m.matchday).toSet().length} αγωνιστικές',
                 ].join(' · '),
                 style: const TextStyle(color: AppColors.muted),
               ),
             ]),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton.icon(style: _compact, onPressed: () => _editClubs(c), icon: const Icon(Icons.groups_outlined), label: const Text('Ομάδες')),
+              OutlinedButton.icon(style: _compact, onPressed: () => _editClubs(c), icon: const Icon(Icons.groups_outlined), label: Text(c.kind == 'youth' ? 'Ακαδημίες' : 'Ομάδες')),
               FilledButton.icon(style: _compact, onPressed: () => _draw(c), icon: const Icon(Icons.shuffle), label: const Text('Κλήρωση')),
               IconButton(
                   tooltip: 'Διαγραφή κατηγορίας', onPressed: () => _deleteCategory(c), icon: Icon(Icons.delete_outline, color: Colors.red.shade700)),

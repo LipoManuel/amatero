@@ -149,12 +149,13 @@ class CompetitionInfo {
       : id = j['id'] as String,
         name = j['name'] as String,
         category = j['category'] as String?,
+        ageGroup = j['age_group'] as String?,
         kind = j['kind'] as String,
         sortOrder = j['sort_order'] as int,
         settings = Map<String, dynamic>.from(j['settings'] as Map? ?? const {}),
         clubIds = {for (final r in (j['competition_clubs'] as List? ?? const [])) (r as Map)['club_id'] as String};
   final String id, name, kind;
-  final String? category;
+  final String? category, ageGroup;
   final int sortOrder;
   final Set<String> clubIds;
   final Map<String, dynamic> settings;
@@ -315,17 +316,18 @@ class Repo {
   static Future<List<CompetitionInfo>> competitionInfos(String seasonId) async {
     final rows = await db
         .from('competitions')
-        .select('id, name, category, kind, sort_order, settings, competition_clubs(club_id)')
+        .select('id, name, category, age_group, kind, sort_order, settings, competition_clubs(club_id)')
         .eq('season_id', seasonId)
         .order('sort_order')
         .order('name');
     return [for (final r in rows) CompetitionInfo.fromJson(r)];
   }
 
-  static Future<String> createCompetition(String seasonId, {required String name, required String kind, String? category, int sortOrder = 0}) async {
+  static Future<String> createCompetition(String seasonId,
+      {required String name, required String kind, String? category, String? ageGroup, int sortOrder = 0}) async {
     final r = await db
         .from('competitions')
-        .insert({'season_id': seasonId, 'name': name, 'kind': kind, 'category': category, 'sort_order': sortOrder})
+        .insert({'season_id': seasonId, 'name': name, 'kind': kind, 'category': category, 'age_group': ageGroup, 'sort_order': sortOrder})
         .select('id')
         .single();
     return r['id'] as String;
